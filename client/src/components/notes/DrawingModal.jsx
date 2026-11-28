@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Undo2, Redo2, Trash2, Pencil, Highlighter, Eraser, Minus, MoveUpRight, Square, Circle, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { X, Undo2, Redo2, Trash2, Pencil, Highlighter, Eraser, Minus, MoveUpRight, Square, Circle, Type, Bold, Loader2 } from 'lucide-react'
 
 const PRESETS = [
   { id: 'wide', label: 'Wide', w: 1200, h: 700 },
@@ -19,7 +19,16 @@ const TOOLS = [
   { id: 'arrow', label: 'Arrow', Icon: MoveUpRight },
   { id: 'rect', label: 'Rectangle', Icon: Square },
   { id: 'ellipse', label: 'Ellipse', Icon: Circle },
+  { id: 'text', label: 'Text', Icon: Type },
 ]
+
+const FONTS = [
+  { id: 'sans', label: 'Sans', css: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' },
+  { id: 'serif', label: 'Serif', css: 'Georgia, "Times New Roman", serif' },
+  { id: 'mono', label: 'Mono', css: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace' },
+  { id: 'hand', label: 'Handwriting', css: '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive' },
+]
+const LINE_HEIGHT = 1.25 // multiple of the font size; the typing box on screen and the painted text both use it
 
 const isFreehand = (tool) => tool === 'pen' || tool === 'highlighter' || tool === 'eraser'
 
@@ -29,6 +38,23 @@ function paintStroke(ctx, s) {
     ctx.save()
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    ctx.restore()
+    return
+  }
+
+  if (s.tool === 'text') {
+    ctx.save()
+    ctx.fillStyle = s.color
+    ctx.font = `${s.bold ? 'bold ' : ''}${s.fontSize}px ${s.font}`
+    ctx.textBaseline = 'alphabetic'
+    // Place each line exactly where a CSS line box of LINE_HEIGHT would put its baseline,
+    // so the text lands where it was typed on screen.
+    const m = ctx.measureText('Mg')
+    const ascent = m.fontBoundingBoxAscent ?? s.fontSize * 0.92
+    const descent = m.fontBoundingBoxDescent ?? s.fontSize * 0.24
+    const lineH = s.fontSize * LINE_HEIGHT
+    const baseline = (lineH - (ascent + descent)) / 2 + ascent
+    s.text.split('\n').forEach((line, i) => ctx.fillText(line, s.x, s.y + baseline + i * lineH))
     ctx.restore()
     return
   }
@@ -98,12 +124,22 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   const curRef = useRef(null) // stroke in progress
   const rafRef = useRef(0)
   const savingRef = useRef(false)
+  const scrollRef = useRef(null) // the scrolling area around the canvas (the typing box is positioned inside it)
+  const textBoxRef = useRef(null)
+  const textDownRef = useRef(null) // where a Text-tool press started (the typing box opens on release)
+  const editorRef = useRef(null) // mirrors `editor` so handlers never read a stale copy
+  const editorSeqRef = useRef(0) // gives every typing box its own id
+  const fontTouchedRef = useRef(false) // once you move the text-size slider, we stop choosing a size for you
 
   const [dims, setDims] = useState({ w: 1200, h: 700 })
   const [presetId, setPresetId] = useState('wide')
   const [tool, setTool] = useState('pen')
   const [color, setColor] = useState('#111111')
   const [lineW, setLineW] = useState(4)
+  const [fontSize, setFontSize] = useState(36)
+  const [bold, setBold] = useState(false)
+  const [fontId, setFontId] = useState('sans')
+  const [editor, setEditorState] = useState(null) // text being typed: { id, x, y, text, geom: { left, top, scale } }
   const [ready, setReady] = useState(!initialSrc)
   const [loadFailed, setLoadFailed] = useState(false)
   const [counts, setCounts] = useState({ strokes: 0, redo: 0 }) // mirrors the refs so the buttons re-render
@@ -176,17 +212,92 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
 
   useEffect(() => () => cancelAnimationFrame(rafRef.current), [])
 
+  // ---- text tool ----
+  const fontCss = FONTS.find((f) => f.id === fontId).css
+
+  function setEditor(next) {
+    editorRef.current = next
+    setEditorState(next)
+  }
+
+  // Where the canvas sits inside the scrolling area, and how much it is scaled on screen
+  function computeGeom() {
+    const canvas = canvasRef.current
+    const box = scrollRef.current
+    if (!canvas || !box) return null
+    const c = canvas.getBoundingClientRect()
+    const b = box.getBoundingClientRect()
+    return {
+      left: c.left + canvas.clientLeft - b.left + box.scrollLeft,
+      top: c.top + canvas.clientTop - b.top + box.scrollTop,
+      scale: canvas.clientWidth / canvas.width,
+    }
+  }
+
+  function openEditor(x, y) {
+    editorSeqRef.current += 1
+    setEditor({ id: editorSeqRef.current, x, y, text: '', geom: computeGeom() })
+  }
+
+  // Turn the typed text into part of the drawing (empty text is simply dropped)
+  function commitText() {
+    const ed = editorRef.current
+    if (!ed) return
+    setEditor(null)
+    const text = ed.text.replace(/\s+$/, '')
+    if (!text.trim()) return
+    const s = { tool: 'text', color, fontSize, bold, font: fontCss, text, x: ed.x, y: ed.y }
+    strokesRef.current.push(s)
+    redoRef.current = []
+    paintStroke(committedRef.current.getContext('2d'), s)
+    renderMain()
+    bump()
+  }
+
+  function selectTool(id) {
+    commitText()
+    setTool(id)
+    // On small screens the canvas is shown shrunk, so the default text would look tiny: start at a size that is
+    // readable on screen (~20px). On desktop the canvas is close to full size and this changes nothing (stays 36).
+    if (id === 'text' && !fontTouchedRef.current) {
+      const g = computeGeom()
+      if (g && g.scale > 0 && g.scale < 0.6) setFontSize(Math.min(72, Math.round(20 / g.scale)))
+    }
+  }
+
+  // focus the typing box as soon as it opens
+  const editorId = editor?.id
+  useLayoutEffect(() => {
+    if (editorId) textBoxRef.current?.focus()
+  }, [editorId])
+
+  // keep the typing box glued to the canvas if the window is resized
+  useEffect(() => {
+    if (!editorId) return undefined
+    const onResize = () => setEditorState((ed) => (ed ? { ...ed, geom: computeGeom() } : ed))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [editorId])
+
   // ---- pointer input (mouse, touch and pen all arrive as pointer events) ----
   function pointFromEvent(e) {
     const c = canvasRef.current
     const r = c.getBoundingClientRect()
-    return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }
+    return {
+      x: (e.clientX - r.left - c.clientLeft) * (c.width / c.clientWidth),
+      y: (e.clientY - r.top - c.clientTop) * (c.height / c.clientHeight),
+    }
   }
 
   function onPointerDown(e) {
     if (!ready || loadFailed || saving) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
+    if (tool === 'text') {
+      commitText() // clicking somewhere else places the text typed so far
+      textDownRef.current = pointFromEvent(e) // the typing box opens on release, so it can keep the keyboard focus
+      return
+    }
     canvasRef.current.setPointerCapture(e.pointerId)
     curRef.current = { tool, color, width: lineW, points: [pointFromEvent(e)] }
     scheduleRender()
@@ -210,6 +321,12 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   }
 
   function endStroke() {
+    if (textDownRef.current) {
+      const p = textDownRef.current
+      textDownRef.current = null
+      openEditor(p.x, p.y)
+      return
+    }
     const cur = curRef.current
     if (!cur) return
     curRef.current = null
@@ -256,13 +373,15 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
 
   const requestClose = useCallback(() => {
     if (savingRef.current) return
-    if (strokesRef.current.length && !confirm('Discard this drawing? Your changes will be lost.')) return
+    const unplaced = !!editorRef.current?.text.trim()
+    if ((strokesRef.current.length || unplaced) && !confirm('Discard this drawing? Your changes will be lost.')) return
     onClose()
   }, [onClose])
 
   // keyboard shortcuts + stop the page behind from scrolling
   useEffect(() => {
     function onKey(e) {
+      if (e.target.closest?.('textarea')) return // while typing text, Ctrl+Z / Esc belong to the typing box
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -285,6 +404,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   }, [undo, redo, requestClose])
 
   async function handleSave() {
+    commitText() // text still in the typing box is part of the drawing
     if (!strokesRef.current.length || saving || loadFailed) return
     savingRef.current = true
     setSaving(true)
@@ -304,8 +424,18 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
 
   const canUndo = counts.strokes > 0
   const canRedo = counts.redo > 0
-  const canChangeSize = !initialSrc && counts.strokes === 0
+  const hasUnplacedText = !!editor?.text.trim()
+  const canSave = canUndo || hasUnplacedText
+  const canChangeSize = !initialSrc && counts.strokes === 0 && !editor
   const showColour = tool !== 'eraser'
+  const isText = tool === 'text'
+  const textStyle = editor?.geom && {
+    fontFamily: fontCss,
+    fontSize: fontSize * editor.geom.scale,
+    fontWeight: bold ? 700 : 400,
+    lineHeight: LINE_HEIGHT,
+    color,
+  }
 
   const btn = 'inline-flex items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-mono transition disabled:opacity-35 disabled:cursor-not-allowed'
 
@@ -347,7 +477,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
               <button
                 key={id}
                 type="button"
-                onClick={() => setTool(id)}
+                onClick={() => selectTool(id)}
                 title={label}
                 aria-label={label}
                 aria-pressed={tool === id}
@@ -377,27 +507,52 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
             </div>
           )}
 
-          <label className="flex items-center gap-2 text-xs text-muted">
-            Size
-            <input type="range" min="1" max="40" value={lineW} onChange={(e) => setLineW(Number(e.target.value))} className="w-28 accent-accent" />
-            <span className="inline-block rounded-full bg-ink" style={{ width: Math.max(3, Math.min(lineW, 24)), height: Math.max(3, Math.min(lineW, 24)) }} />
-          </label>
+          {isText ? (
+            <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
+              <label className="flex items-center gap-2 text-xs text-muted">
+                Text size
+                <input type="range" min="12" max="160" value={fontSize} onChange={(e) => { fontTouchedRef.current = true; setFontSize(Number(e.target.value)) }} className="w-28 accent-accent" aria-label="Text size" />
+                <span className="font-mono w-7 text-ink">{fontSize}</span>
+              </label>
+              <select className="input-field !py-1 !px-2 text-xs" value={fontId} onChange={(e) => setFontId(e.target.value)} aria-label="Font">
+                {FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>{f.label}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setBold((b) => !b)}
+                aria-label="Bold"
+                aria-pressed={bold}
+                title="Bold"
+                className={`${btn} ${bold ? 'bg-accent text-white border-accent' : 'border-line text-muted bg-surface hover:border-accent hover:text-accent'}`}
+              >
+                <Bold size={15} />
+              </button>
+            </div>
+          ) : (
+            <label className="flex items-center gap-2 text-xs text-muted">
+              Size
+              <input type="range" min="1" max="40" value={lineW} onChange={(e) => setLineW(Number(e.target.value))} className="w-28 accent-accent" />
+              <span className="inline-block rounded-full bg-ink" style={{ width: Math.max(3, Math.min(lineW, 24)), height: Math.max(3, Math.min(lineW, 24)) }} />
+            </label>
+          )}
 
           <div className="flex items-center gap-1 ml-auto">
-            <button type="button" onClick={undo} disabled={!canUndo} className={`${btn} border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Undo (Ctrl+Z)">
+            <button type="button" onClick={() => { commitText(); undo() }} disabled={!canUndo && !hasUnplacedText} className={`${btn} border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Undo (Ctrl+Z)">
               <Undo2 size={15} />
             </button>
-            <button type="button" onClick={redo} disabled={!canRedo} className={`${btn} border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Redo (Ctrl+Y)">
+            <button type="button" onClick={() => { commitText(); redo() }} disabled={!canRedo} className={`${btn} border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Redo (Ctrl+Y)">
               <Redo2 size={15} />
             </button>
-            <button type="button" onClick={clearAll} disabled={!canUndo && !initialSrc} className={`${btn} border-line text-muted bg-surface hover:border-danger hover:text-danger`} title="Clear the canvas (you can still undo)">
+            <button type="button" onClick={() => { commitText(); clearAll() }} disabled={!canUndo && !initialSrc && !hasUnplacedText} className={`${btn} border-line text-muted bg-surface hover:border-danger hover:text-danger`} title="Clear the canvas (you can still undo)">
               <Trash2 size={15} />
             </button>
           </div>
         </div>
 
         {/* canvas */}
-        <div className="flex-1 min-h-0 overflow-auto bg-surface-alt p-3 flex">
+        <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-auto bg-surface-alt p-3 flex">
           {!ready && (
             <div className="m-auto text-sm text-muted flex items-center gap-2">
               <Loader2 size={16} className="animate-spin" /> Loading drawing...
@@ -410,7 +565,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endStroke}
-            onPointerCancel={endStroke}
+            onPointerCancel={() => { textDownRef.current = null; endStroke() }}
             className={`m-auto bg-white rounded-lg shadow-md border border-line ${ready ? '' : 'hidden'}`}
             style={{
               maxWidth: '100%',
@@ -418,19 +573,78 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
               width: 'auto',
               height: 'auto',
               touchAction: 'none',
-              cursor: 'crosshair',
+              cursor: isText ? 'text' : 'crosshair',
             }}
           />
+
+          {/* the box you type into when the Text tool is used; the text is painted onto the drawing when it's placed */}
+          {editor?.geom && (
+            <div
+              className="absolute"
+              style={{
+                left: editor.geom.left + editor.x * editor.geom.scale,
+                top: editor.geom.top + editor.y * editor.geom.scale,
+                minWidth: '3ch',
+                paddingRight: '0.45em',
+                outline: '1.5px dashed #2563eb',
+                outlineOffset: 3,
+                ...textStyle,
+              }}
+            >
+              {/* invisible copy of the text: it makes the box grow to fit what you type */}
+              <div aria-hidden className="invisible whitespace-pre" style={{ minHeight: `${LINE_HEIGHT}em` }}>
+                {!editor.text || editor.text.endsWith('\n') ? `${editor.text} ` : editor.text}
+              </div>
+              <textarea
+                ref={textBoxRef}
+                rows={1}
+                wrap="off"
+                spellCheck={false}
+                aria-label="Type your text"
+                value={editor.text}
+                onChange={(e) => setEditor({ ...editor, text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setEditor(null) // cancel: throw the typed text away
+                  } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault()
+                    commitText()
+                  }
+                }}
+                style={{
+                  position: 'absolute', // laid over the invisible copy, so only the copy decides the box size
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  font: 'inherit',
+                  lineHeight: 'inherit',
+                  color: 'inherit',
+                  padding: 0,
+                  margin: 0,
+                  border: 0,
+                  outline: 'none',
+                  background: 'transparent',
+                  resize: 'none',
+                  overflow: 'hidden',
+                  whiteSpace: 'pre',
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* footer */}
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-line flex-wrap">
           <p className={`text-xs ${error ? 'text-danger' : 'text-muted'}`}>
-            {error || 'Tip: Ctrl+Z undoes. Works with mouse, touch and stylus.'}
+            {error ||
+              (isText
+                ? 'Click where the text should go, then type. Enter = new line · Ctrl+Enter or click elsewhere = place it · Esc = cancel.'
+                : 'Tip: Ctrl+Z undoes. Works with mouse, touch and stylus.')}
           </p>
           <div className="flex gap-2">
             <button type="button" className="btn-ghost" onClick={requestClose} disabled={saving}>Cancel</button>
-            <button type="button" className="btn-primary disabled:opacity-40" onClick={handleSave} disabled={!canUndo || saving || loadFailed}>
+            <button type="button" className="btn-primary disabled:opacity-40" onClick={handleSave} disabled={!canSave || saving || loadFailed}>
               {saving && <Loader2 size={14} className="animate-spin" />}
               {saving ? 'Saving...' : initialSrc ? 'Save changes' : 'Insert drawing'}
             </button>
