@@ -9,6 +9,7 @@ import { BADGES, TIERS, nextBadgeInfo } from '../data/badges.js'
 import { useBadgeQueue } from '../hooks/useBadgeQueue.js'
 import BadgeMedal from '../components/BadgeMedal.jsx'
 import RewardModal from '../components/RewardModal.jsx'
+import PatternGuide from '../components/patterns/PatternGuide.jsx'
 
 function AchievementShelf({ unlockedIds, completed, onOpen }) {
   const unlocked = BADGES.filter((b) => unlockedIds.has(b.id))
@@ -106,6 +107,8 @@ export default function Dashboard() {
       <div className="font-mono text-[11.5px] uppercase tracking-wide text-muted">Overview</div>
       <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-1">Dashboard</h1>
       <p className="text-muted text-sm mb-6 max-w-2xl">Everything in one place. Two things matter most right now — keep your DSA and Aptitude streaks alive.</p>
+
+      <PatternGuide />
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
         <Link to="/dsa" className="card hover:border-accent transition">
