@@ -399,7 +399,7 @@ export const FINDER = {
       { icon: '🔗', short: 'Linked list', text: 'A linked list', result: 'linked-list' },
       { icon: '📅', short: 'Ranges', text: 'Ranges / intervals / schedules / meetings', result: 'sort-greedy' },
       { icon: '🧱', short: 'Brackets', text: 'Brackets, nesting, “next greater”, undo', result: 'stack' },
-      { icon: '🌳', short: 'ALL combos', text: 'Generate ALL combinations / subsets / permutations', result: 'recursion' },
+      { icon: '🌳', short: 'ALL', text: 'Generate ALL combinations / subsets / permutations', result: 'recursion' },
     ],
   },
   arr: {
@@ -414,9 +414,9 @@ export const FINDER = {
     q: 'What exactly are you asked?',
     short: 'Asked what?',
     options: [
-      { icon: '🪟', short: 'Size k / rule', text: 'Best chunk of a FIXED size k, or the longest / shortest chunk that follows a rule (positive numbers or a string)', result: 'sliding-window' },
-      { icon: '📈', short: 'Max sum, negatives', text: 'Maximum-sum subarray, and numbers can be NEGATIVE', result: 'kadane' },
-      { icon: '🧮', short: 'Range sum / = K', text: 'Sum of a range (many queries), or “subarray with sum = K”', result: 'prefix-sum' },
+      { icon: '🪟', short: 'Window', text: 'Best chunk of a FIXED size k, or the longest / shortest chunk that follows a rule (positive numbers or a string)', result: 'sliding-window' },
+      { icon: '📈', short: 'Negatives', text: 'Maximum-sum subarray, and numbers can be NEGATIVE', result: 'kadane' },
+      { icon: '🧮', short: 'Range / =K', text: 'Sum of a range (many queries), or “subarray with sum = K”', result: 'prefix-sum' },
     ],
   },
   sorted: {
@@ -431,16 +431,16 @@ export const FINDER = {
     q: 'What do you need?',
     short: 'Need?',
     options: [
-      { icon: '👉', short: 'Pair / palindrome', text: 'A PAIR / triplet, a palindrome check, remove duplicates', result: 'two-pointers' },
-      { icon: '✂️', short: 'One value', text: 'ONE value, its position, or the smallest x that works', result: 'binary-search' },
+      { icon: '👉', short: 'Pair', text: 'A PAIR / triplet, a palindrome check, remove duplicates', result: 'two-pointers' },
+      { icon: '✂️', short: 'One item', text: 'ONE value, its position, or the smallest x that works', result: 'binary-search' },
     ],
   },
   unsorted: {
     q: 'What do you need?',
     short: 'Need?',
     options: [
-      { icon: '🗂️', short: 'Count / seen / pair', text: 'Count things, find duplicates, anagram, pair with a target sum, first unique…', result: 'hashmap' },
-      { icon: '🔁', short: 'Simple check', text: 'Just loop and check each element (simple rule, small input)', result: 'basics' },
+      { icon: '🗂️', short: 'Count / seen', text: 'Count things, find duplicates, anagram, pair with a target sum, first unique…', result: 'hashmap' },
+      { icon: '🔁', short: 'Simple', text: 'Just loop and check each element (simple rule, small input)', result: 'basics' },
     ],
   },
 }
