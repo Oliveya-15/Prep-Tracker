@@ -63,3 +63,9 @@ export function computeStreaks(days, progress, showPushTask) {
   }
   return { current, best }
 }
+
+// Total number of fully completed days (they don't have to be consecutive).
+// This is what achievements are based on: one every 3 completed days.
+export function countCompletedDays(days, progress, showPushTask) {
+  return days.filter((d) => isDayComplete(d, progress, showPushTask)).length
+}

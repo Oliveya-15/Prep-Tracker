@@ -64,3 +64,85 @@
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ------------------------------------------------------------------ */
+/* Achievements: reveal animation                                      */
+/* ------------------------------------------------------------------ */
+.rays {
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--glow) 55%, transparent) 0deg 10deg, transparent 10deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: rays-spin 14s linear infinite;
+}
+@keyframes rays-spin { to { transform: rotate(360deg); } }
+
+.capsule-shake { animation: capsule-shake 1.6s ease-in-out infinite; }
+@keyframes capsule-shake {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  15% { transform: translateY(-4px) rotate(-6deg); }
+  30% { transform: translateY(0) rotate(6deg); }
+  45% { transform: translateY(-3px) rotate(-4deg); }
+  60% { transform: translateY(0) rotate(3deg); }
+  75% { transform: translateY(0) rotate(0); }
+}
+.capsule-open { animation: capsule-open .65s ease-in forwards; }
+@keyframes capsule-open {
+  0% { transform: scale(1); filter: brightness(1); }
+  60% { transform: scale(1.35) rotate(8deg); filter: brightness(1.6); }
+  100% { transform: scale(2.6); opacity: 0; filter: brightness(3); }
+}
+
+.reveal-in { animation: reveal-in .5s ease-out both; }
+@keyframes reveal-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.medal-drop { animation: medal-drop 1s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes medal-drop {
+  0% { transform: scale(.2) rotateY(-540deg); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1) rotateY(0); opacity: 1; }
+}
+
+.medal-shine { animation: medal-shine 3.2s ease-in-out 1s infinite; }
+@keyframes medal-shine {
+  0% { transform: translateX(0) rotate(22deg); }
+  45%, 100% { transform: translateX(300px) rotate(22deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rays, .capsule-shake, .medal-shine { animation: none; }
+  .medal-drop, .reveal-in { animation-duration: .01s; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Rich text notes                                                     */
+/* ------------------------------------------------------------------ */
+.rich-edit {
+  min-height: 38px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+}
+.rich-edit:empty::before,
+.rich-edit[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  color: color-mix(in srgb, var(--color-muted) 60%, transparent);
+  pointer-events: none;
+  position: absolute;
+}
+.rich-edit h1, .rich-edit h2, .rich-edit h3 { font-family: var(--font-sans); font-weight: 700; line-height: 1.25; margin: .35em 0 .15em; }
+.rich-edit h1 { font-size: 1.6em; }
+.rich-edit h2 { font-size: 1.32em; }
+.rich-edit h3 { font-size: 1.12em; }
+.rich-edit ul, .rich-edit ol { margin: .2em 0; padding-left: 1.5em; white-space: normal; }
+.rich-edit ul { list-style: disc; }
+.rich-edit ol { list-style: decimal; }
+.rich-edit ul ul { list-style: circle; }
+.rich-edit li { padding-left: .1em; }
+.rich-edit blockquote { margin: .3em 0; padding: .1em .8em; border-left: 3px solid var(--color-accent); color: var(--color-muted); }
+.rich-edit hr { border: 0; border-top: 1px solid var(--color-line); margin: .6em 0; }
+.rich-edit mark { background: #fde68a; color: inherit; padding: 0 .1em; border-radius: 3px; }
+.rich-edit b, .rich-edit strong { font-weight: 700; }
+.rich-edit i, .rich-edit em { font-style: italic; }
+.rich-edit u { text-decoration: underline; }
+.rich-edit s, .rich-edit strike { text-decoration: line-through; }

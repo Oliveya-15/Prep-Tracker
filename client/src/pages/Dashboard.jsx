@@ -1,28 +1,63 @@
 import { Link } from 'react-router-dom'
 import { Code2, Calculator, CheckSquare, Loader2 } from 'lucide-react'
+import { useState } from 'react'
 import { useTracker } from '../hooks/useTracker.js'
 import { useTodos } from '../hooks/useTodos.js'
 import { usePagesContext } from '../context/PagesContext.jsx'
-import { computeCurrentDay, computeOverallProgress, computeStreaks } from '../utils/trackerUtils.js'
-import { BADGES } from '../data/badges.js'
+import { computeCurrentDay, computeOverallProgress, computeStreaks, countCompletedDays } from '../utils/trackerUtils.js'
+import { BADGES, TIERS, nextBadgeInfo } from '../data/badges.js'
+import { useBadgeQueue } from '../hooks/useBadgeQueue.js'
+import BadgeMedal from '../components/BadgeMedal.jsx'
+import RewardModal from '../components/RewardModal.jsx'
 
-function AchievementShelf({ dsaBadges, aptBadges }) {
-  const unlocked = new Set([...(dsaBadges || []), ...(aptBadges || [])])
+function AchievementShelf({ unlockedIds, completed, onOpen }) {
+  const unlocked = BADGES.filter((b) => unlockedIds.has(b.id))
+  const rank = unlocked.length ? unlocked[unlocked.length - 1].rank : 'Not ranked yet'
+  const next = nextBadgeInfo(completed, [...unlockedIds])
+  const prevAt = next ? Math.max(0, ...BADGES.filter((b) => b.at < next.badge.at).map((b) => b.at)) : 0
+  const pct = next ? Math.min(100, Math.round(((completed - prevAt) / (next.badge.at - prevAt)) * 100)) : 100
+
   return (
     <div className="card mb-6">
-      <div className="font-mono text-[11px] uppercase tracking-wide text-muted mb-3">Achievements</div>
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex items-start justify-between flex-wrap gap-2 mb-1">
+        <div>
+          <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Achievements</div>
+          <div className="font-mono text-2xl font-semibold">{unlocked.length}<span className="text-muted text-base"> / {BADGES.length}</span></div>
+        </div>
+        <div className="text-right">
+          <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Current rank</div>
+          <div className="font-semibold text-sm text-amber">{rank}</div>
+        </div>
+      </div>
+
+      <div className="mt-2 mb-4">
+        <div className="flex justify-between text-[12px] text-muted mb-1">
+          <span>{next ? `Next achievement unlocks at Day ${next.badge.at}` : 'Every achievement unlocked. Legend.'}</span>
+          <span className="font-mono">{next ? `${next.daysLeft} more day${next.daysLeft === 1 ? '' : 's'}` : ''}</span>
+        </div>
+        <div className="h-2 rounded-full bg-surface-alt overflow-hidden">
+          <div className="h-full bg-amber transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="text-[11.5px] text-muted mt-1">{completed} fully completed day{completed === 1 ? '' : 's'} so far. A new achievement every 3 days — they don't need to be in a row.</div>
+      </div>
+
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2.5">
         {BADGES.map((b) => {
-          const has = unlocked.has(b.id)
+          const has = unlockedIds.has(b.id)
+          const tier = TIERS[b.tier]
           return (
-            <div
+            <button
               key={b.id}
-              title={has ? b.label : 'Keep going to unlock this one'}
-              className={`flex flex-col items-center justify-center w-[72px] h-[72px] rounded-xl border text-center px-1 ${has ? 'border-gold bg-gold-soft' : 'border-line bg-surface-alt opacity-60'}`}
+              type="button"
+              disabled={!has}
+              onClick={() => has && onOpen(b)}
+              title={has ? `${b.label} — click to view` : `${tier.label} achievement · unlocks at Day ${b.at}`}
+              className={`flex flex-col items-center rounded-xl border px-1.5 pt-2 pb-2 text-center transition ${has ? 'border-gold bg-gold-soft hover:-translate-y-0.5 hover:shadow-md cursor-pointer' : 'border-line bg-surface-alt cursor-default'}`}
             >
-              <span className="text-xl leading-none mb-1">{has ? b.emoji : '🔒'}</span>
-              <span className="text-[9.5px] font-mono leading-tight text-muted">{has ? b.label : '???'}</span>
-            </div>
+              <BadgeMedal badge={b} size={72} locked={!has} shine={false} />
+              <span className="text-[11px] font-mono leading-tight mt-1 font-semibold text-ink">{has ? b.label : '???'}</span>
+              <span className="text-[9.5px] font-mono uppercase tracking-wide mt-0.5" style={{ color: has ? tier.colors[2] : undefined }}>{has ? tier.label : `${tier.label} · Day ${b.at}`}</span>
+            </button>
           )
         })}
       </div>
@@ -31,8 +66,10 @@ function AchievementShelf({ dsaBadges, aptBadges }) {
 }
 
 export default function Dashboard() {
-  const dsa = useTracker('dsa', { showPushTask: true })
-  const apt = useTracker('aptitude', { showPushTask: false })
+  const { queue, enqueue, clear } = useBadgeQueue()
+  const [viewing, setViewing] = useState(null)
+  const dsa = useTracker('dsa', { showPushTask: true, onBadgeUnlocked: enqueue })
+  const apt = useTracker('aptitude', { showPushTask: false, onBadgeUnlocked: enqueue })
   const { todos } = useTodos()
   const { pages } = usePagesContext()
 
@@ -52,6 +89,12 @@ export default function Dashboard() {
   const aptProgress = computeOverallProgress(aptMonth1, apt.progress, false)
   const aptStreak = computeStreaks(aptMonth1, apt.progress, false)
   const aptDay = computeCurrentDay(aptMonth1, apt.progress, false)
+
+  const unlockedIds = new Set([...(dsa.progress?.badges || []), ...(apt.progress?.badges || [])])
+  const completedDays = Math.max(
+    countCompletedDays(dsa.days, dsa.progress, true),
+    countCompletedDays(apt.days, apt.progress, false)
+  )
 
   const openTodos = todos.filter((t) => !t.done).length
 
@@ -91,7 +134,7 @@ export default function Dashboard() {
         ))}
       </div>
 
-      <AchievementShelf dsaBadges={dsa.progress?.badges} aptBadges={apt.progress?.badges} />
+      <AchievementShelf unlockedIds={unlockedIds} completed={completedDays} onOpen={setViewing} />
 
       <div className="card mb-6">
         <div className="font-mono text-[11px] uppercase tracking-wide text-muted mb-3">Today's focus</div>
@@ -109,6 +152,8 @@ export default function Dashboard() {
           <li>DSA and Aptitude both get a little every day. Don't let one eat the whole week.</li>
         </ul>
       </div>
+      <RewardModal badges={queue} onClose={clear} />
+      {viewing && <RewardModal badges={[viewing]} viewOnly onClose={() => setViewing(null)} />}
     </div>
   )
 }

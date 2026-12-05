@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Type, ImagePlus, PenTool, MoreHorizontal, Maximize2, Pencil, Trash2,
@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import Lightbox from './Lightbox.jsx'
 import DrawingModal from './DrawingModal.jsx'
+import RichTextBlock from './RichTextBlock.jsx'
+import { hasContent, toPlainText } from '../../utils/richText.js'
 import { useAssetSrc } from '../../hooks/useAssetSrc.js'
 import { fetchAsset, uploadAsset, deleteAsset, fileToDataUrl } from '../../utils/assets.js'
 import { DEFAULT_WIDTH, initBlocks, isMedia, newId, savableBlocks, textBlock } from '../../utils/blocks.js'
@@ -21,33 +23,6 @@ const SIZE_PRESETS = [
 // ---------------------------------------------------------------------------
 // Small pieces
 // ---------------------------------------------------------------------------
-function AutoTextarea({ value, onChange, onPaste, placeholder, autoFocus, padRight }) {
-  const ref = useRef(null)
-
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + 2}px`
-  }, [value])
-
-  useEffect(() => {
-    if (autoFocus && ref.current) ref.current.focus()
-  }, [autoFocus])
-
-  return (
-    <textarea
-      ref={ref}
-      rows={1}
-      className={`textarea-note block resize-none overflow-hidden ${padRight ? 'pr-8' : ''}`}
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      onPaste={onPaste}
-    />
-  )
-}
-
 // The "..." menu on every block: add something below, move, delete.
 function BlockMenu({ canUp, canDown, onAdd, onUp, onDown, onDelete, className = '' }) {
   const [pos, setPos] = useState(null) // null = closed
@@ -324,7 +299,7 @@ export default function RichNote({ blocks: initialBlocks, onChange, placeholder 
     const b = blocks.find((x) => x.id === id)
     if (!b) return
     if (isMedia(b) && !confirm(`Remove this ${b.type === 'drawing' ? 'drawing' : 'image'} from the note?`)) return
-    if (b.type === 'text' && b.text.length > 60 && !confirm('Delete this text block?')) return
+    if (b.type === 'text' && toPlainText(b.text).length > 60 && !confirm('Delete this text block?')) return
     if (b.assetId) pendingDeletesRef.current.push(b.assetId)
     setBlocks((bs) => {
       const next = bs.filter((x) => x.id !== id)
@@ -443,7 +418,7 @@ export default function RichNote({ blocks: initialBlocks, onChange, placeholder 
   const lightboxItems = mediaList.map((b) => ({ key: b.id, type: b.type, assetId: b.assetId, src: b.src }))
 
   const segments = buildSegments(blocks)
-  const onlyEmptyText = blocks.length === 1 && blocks[0].type === 'text' && !blocks[0].text
+  const onlyEmptyText = blocks.length === 1 && blocks[0].type === 'text' && !hasContent(blocks[0].text)
 
   return (
     <div
@@ -461,8 +436,8 @@ export default function RichNote({ blocks: initialBlocks, onChange, placeholder 
           const i = blocks.findIndex((x) => x.id === b.id)
           return (
             <div key={seg.key} className="relative my-1">
-              <AutoTextarea
-                value={b.text}
+              <RichTextBlock
+                text={b.text}
                 placeholder={placeholder}
                 autoFocus={b.id === focusId}
                 padRight={!onlyEmptyText}

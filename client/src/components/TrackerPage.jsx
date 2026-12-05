@@ -1,9 +1,11 @@
 import { useState, useMemo } from 'react'
 import { ChevronRight, Pencil, Trash2, Plus, Loader2, X } from 'lucide-react'
 import { useTracker } from '../hooks/useTracker.js'
-import { dayProgress, isDayComplete, dayTaskCounts, computeCurrentDay, computeOverallProgress, computeStreaks } from '../utils/trackerUtils.js'
+import { dayProgress, isDayComplete, dayTaskCounts, computeCurrentDay, computeOverallProgress, computeStreaks, countCompletedDays } from '../utils/trackerUtils.js'
 import DayEditor from './DayEditor.jsx'
 import RewardModal from './RewardModal.jsx'
+import { useBadgeQueue } from '../hooks/useBadgeQueue.js'
+import { nextBadgeInfo } from '../data/badges.js'
 import RichNote from './notes/RichNote.jsx'
 import { getTaskBlocks, getWeekBlocks } from '../utils/blocks.js'
 
@@ -28,9 +30,9 @@ function WeekNotes({ week, blocks, onChange }) {
 }
 
 export default function TrackerPage({ trackerType, title, subtitle, showPushTask, pushLabel, graphLabel, methodBox, referenceSections }) {
-  const [rewardBadge, setRewardBadge] = useState(null)
+  const { queue, enqueue, clear } = useBadgeQueue()
   const { days, progress, loading, error, toggleTask, togglePush, commitTaskBlocks, commitWeekBlocks, pendingSaves, saveError, clearSaveError, addDay, updateDay, deleteDay } =
-    useTracker(trackerType, { showPushTask, onBadgeUnlocked: setRewardBadge })
+    useTracker(trackerType, { showPushTask, onBadgeUnlocked: enqueue })
 
   const [selectedMonth, setSelectedMonth] = useState(1)
   const [openDay, setOpenDay] = useState(null) // dayNumber, or 'all' / 'none'
@@ -50,6 +52,9 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
   const currentDay = useMemo(() => computeCurrentDay(monthDays, progress, showPushTask), [monthDays, progress, showPushTask])
   const overall = useMemo(() => computeOverallProgress(monthDays, progress, showPushTask), [monthDays, progress, showPushTask])
   const streaks = useMemo(() => computeStreaks(monthDays, progress, showPushTask), [monthDays, progress, showPushTask])
+
+  const completedDays = useMemo(() => countCompletedDays(days, progress, showPushTask), [days, progress, showPushTask])
+  const nextAchievement = nextBadgeInfo(completedDays, progress?.badges || [])
 
   const weekNumbers = useMemo(() => {
     const set = new Set(monthDays.map((d) => d.week))
@@ -124,8 +129,13 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
             <div className="font-mono text-2xl font-semibold text-accent">{overall.done} / {overall.total}</div>
           </div>
         </div>
-        <div className="h-2 rounded-full bg-surface-alt overflow-hidden mb-4">
+        <div className="h-2 rounded-full bg-surface-alt overflow-hidden mb-2">
           <div className="h-full bg-accent transition-all" style={{ width: `${overall.pct}%` }} />
+        </div>
+        <div className="text-[12px] text-muted mb-4">
+          {nextAchievement
+            ? <>🎁 A mystery achievement unlocks at <strong className="text-ink">Day {nextAchievement.badge.at}</strong> — {nextAchievement.daysLeft === 0 ? 'opening now…' : `${nextAchievement.daysLeft} more completed day${nextAchievement.daysLeft === 1 ? '' : 's'}`}.</>
+            : 'All achievements unlocked. Legend.'}
         </div>
         <div className="font-mono text-[11px] uppercase tracking-wide text-muted mb-2">{graphLabel}</div>
         <div className="grid grid-cols-7 gap-1.5 max-w-[300px]">
@@ -296,7 +306,7 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
         </div>
       ) : null}
 
-      <RewardModal badge={rewardBadge} onClose={() => setRewardBadge(null)} />
+      <RewardModal badges={queue} onClose={clear} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../utils/api.js'
-import { computeStreaks } from '../utils/trackerUtils.js'
+import { countCompletedDays } from '../utils/trackerUtils.js'
 import { newlyEarnedBadges } from '../data/badges.js'
 
 // MongoDB can return { "0": ... } (an object) instead of an array — never spread it directly.
@@ -47,11 +47,13 @@ export function useTracker(trackerType, { showPushTask, onBadgeUnlocked }) {
 
   useEffect(() => { reload() }, [reload])
 
-  // ---- Badge detection: runs whenever progress changes ----
+  // ---- Achievement detection: runs whenever progress changes ----
+  // One achievement per 3 completed days. Runs on load too, so anything you already
+  // earned (e.g. when you first install this update) unlocks straight away.
   useEffect(() => {
     if (!progress || days.length === 0 || badgeCheckInFlight.current) return
-    const { current } = computeStreaks(days, progress, showPushTask)
-    const earned = newlyEarnedBadges(current, progress.badges || [])
+    const completed = countCompletedDays(days, progress, showPushTask)
+    const earned = newlyEarnedBadges(completed, progress.badges || [])
     if (earned.length === 0) return
 
     badgeCheckInFlight.current = true
@@ -61,7 +63,7 @@ export function useTracker(trackerType, { showPushTask, onBadgeUnlocked }) {
       .catch(() => {})
       .finally(() => { badgeCheckInFlight.current = false })
 
-    if (onBadgeUnlocked) onBadgeUnlocked(earned[earned.length - 1])
+    if (onBadgeUnlocked) onBadgeUnlocked(earned) // an array, oldest first
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, days, showPushTask])
 

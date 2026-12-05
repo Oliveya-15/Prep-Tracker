@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { X, Undo2, Redo2, Trash2, Pencil, Highlighter, Eraser, Minus, MoveUpRight, Square, Circle, Type, Bold, Loader2 } from 'lucide-react'
+import { X, Undo2, Redo2, Trash2, Pencil, Highlighter, Eraser, Minus, MoveUpRight, Square, Circle, Type, Bold, Loader2, MousePointer2, Copy, CopyPlus, ClipboardPaste } from 'lucide-react'
 
 const PRESETS = [
   { id: 'wide', label: 'Wide', w: 1200, h: 700 },
@@ -20,6 +20,7 @@ const TOOLS = [
   { id: 'rect', label: 'Rectangle', Icon: Square },
   { id: 'ellipse', label: 'Ellipse', Icon: Circle },
   { id: 'text', label: 'Text', Icon: Type },
+  { id: 'select', label: 'Select, move & copy', Icon: MousePointer2 },
 ]
 
 const FONTS = [
@@ -30,6 +31,73 @@ const FONTS = [
 ]
 const LINE_HEIGHT = 1.25 // multiple of the font size; the typing box on screen and the painted text both use it
 
+// ---- select / copy helpers ----------------------------------------------------
+// What you copy lives here (not inside one drawing), so you can copy in one drawing and paste into another.
+let drawClipboard = null // { items: [stroke], pastes: number }
+let idSeq = 0
+const nextId = () => { idSeq += 1; return idSeq }
+const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null
+const selectable = (s) => s.tool !== 'clear' && s.tool !== 'eraser'
+
+function boundsOf(s) {
+  if (s.tool === 'bitmap') return { x: s.x, y: s.y, w: s.w, h: s.h }
+  if (s.tool === 'text') {
+    measureCtx.font = `${s.bold ? 'bold ' : ''}${s.fontSize}px ${s.font}`
+    const lines = s.text.split('\n')
+    const w = Math.max(...lines.map((l) => measureCtx.measureText(l).width), 4)
+    return { x: s.x, y: s.y, w, h: lines.length * s.fontSize * LINE_HEIGHT }
+  }
+  const xs = s.points.map((p) => p.x)
+  const ys = s.points.map((p) => p.y)
+  const pad = (s.width * (s.tool === 'highlighter' ? 3 : 1)) / 2 + (s.tool === 'arrow' ? 10 : 0)
+  const x = Math.min(...xs) - pad
+  const y = Math.min(...ys) - pad
+  return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }
+}
+
+function translateStroke(s, dx, dy) {
+  if (s.tool === 'bitmap' || s.tool === 'text') return { ...s, x: s.x + dx, y: s.y + dy }
+  return { ...s, points: s.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) }
+}
+
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len2 = dx * dx + dy * dy
+  const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+// Is the point on (or near) this element? Outline shapes are hit on their outline, so things inside a box stay clickable.
+function hitStroke(s, p, tol) {
+  if (s.tool === 'text' || s.tool === 'bitmap') {
+    const b = boundsOf(s)
+    return p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol
+  }
+  const pts = s.points
+  const reach = tol + (s.width * (s.tool === 'highlighter' ? 3 : 1)) / 2
+  if (isFreehand(s.tool)) {
+    if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y) <= reach
+    return pts.some((q, i) => i > 0 && distToSegment(p, pts[i - 1], q) <= reach)
+  }
+  if (pts.length < 2) return false
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  if (s.tool === 'line' || s.tool === 'arrow') return distToSegment(p, a, b) <= reach
+  if (s.tool === 'rect') {
+    const c = [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }]
+    return c.some((q, i) => distToSegment(p, q, c[(i + 1) % 4]) <= reach)
+  }
+  // ellipse
+  const rx = Math.abs(b.x - a.x) / 2 || 1
+  const ry = Math.abs(b.y - a.y) / 2 || 1
+  const k = Math.hypot((p.x - (a.x + b.x) / 2) / rx, (p.y - (a.y + b.y) / 2) / ry)
+  return Math.abs(k - 1) * Math.min(rx, ry) <= reach
+}
+
+const intersects = (b, r) => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y
+const normRect = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) })
+
 const isFreehand = (tool) => tool === 'pen' || tool === 'highlighter' || tool === 'eraser'
 
 // Draws one stroke (freehand line or shape) onto a 2D context.
@@ -39,6 +107,11 @@ function paintStroke(ctx, s) {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
     ctx.restore()
+    return
+  }
+
+  if (s.tool === 'bitmap') {
+    ctx.drawImage(s.canvas, s.x, s.y)
     return
   }
 
@@ -120,6 +193,11 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   const committedRef = useRef(null) // off-screen canvas holding everything already drawn
   const strokesRef = useRef([])
   const redoRef = useRef([])
+  const undoRef = useRef([]) // earlier versions of the strokes list (each change keeps the one before it)
+  const selRef = useRef({ ids: new Set(), region: null }) // what is selected with the Select tool
+  const dragRef = useRef(null) // a move / marquee in progress
+  const needRebuildRef = useRef(false)
+  const actionsRef = useRef({})
   const baseRef = useRef(null) // the picture being edited, if any
   const curRef = useRef(null) // stroke in progress
   const rafRef = useRef(0)
@@ -142,13 +220,53 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   const [editor, setEditorState] = useState(null) // text being typed: { id, x, y, text, geom: { left, top, scale } }
   const [ready, setReady] = useState(!initialSrc)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [counts, setCounts] = useState({ strokes: 0, redo: 0 }) // mirrors the refs so the buttons re-render
+  const [counts, setCounts] = useState({ strokes: 0, undo: 0, redo: 0, sel: 0, clip: 0 }) // mirrors the refs so the buttons re-render
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const bump = useCallback(() => setCounts({ strokes: strokesRef.current.length, redo: redoRef.current.length }), [])
+  const bump = useCallback(() => setCounts({
+    strokes: strokesRef.current.length,
+    undo: undoRef.current.length,
+    redo: redoRef.current.length,
+    sel: selRef.current.ids.size + (selRef.current.region ? 1 : 0),
+    clip: drawClipboard ? 1 : 0,
+  }), [])
 
   // ---- drawing helpers (only touch refs, so they're safe to call from anywhere) ----
+  const visibleStrokes = () => {
+    const all = strokesRef.current
+    let from = 0
+    all.forEach((st, i) => { if (st.tool === 'clear') from = i + 1 })
+    return all.slice(from)
+  }
+
+  const selectionBounds = () => {
+    const sel = selRef.current
+    const list = visibleStrokes().filter((st) => sel.ids.has(st.id)).map(boundsOf)
+    if (!list.length) return null
+    const x = Math.min(...list.map((b) => b.x))
+    const y = Math.min(...list.map((b) => b.y))
+    return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y }
+  }
+
+  // dashed outline around the selection / the box being dragged. Only on screen — never saved into the picture.
+  const drawOverlay = (ctx) => {
+    const canvas = canvasRef.current
+    const k = canvas.width / (canvas.clientWidth || canvas.width)
+    ctx.save()
+    ctx.lineWidth = 1.5 * k
+    ctx.setLineDash([6 * k, 4 * k])
+    ctx.strokeStyle = '#2563eb'
+    ctx.fillStyle = 'rgba(37,99,235,0.08)'
+    const box = (r, pad = 0) => { ctx.fillRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2); ctx.strokeRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2) }
+    const sb = selectionBounds()
+    if (sb) box(sb, 4 * k)
+    if (selRef.current.region) box(selRef.current.region)
+    const d = dragRef.current
+    if (d?.mode === 'marquee') box(normRect(d.start, d.cur))
+    ctx.restore()
+  }
+
   const renderMain = useCallback(() => {
     const canvas = canvasRef.current
     const committed = committedRef.current
@@ -156,15 +274,8 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
     const ctx = canvas.getContext('2d')
     ctx.drawImage(committed, 0, 0)
     if (curRef.current) paintStroke(ctx, curRef.current)
+    drawOverlay(ctx)
   }, [])
-
-  const scheduleRender = useCallback(() => {
-    if (rafRef.current) return
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = 0
-      renderMain()
-    })
-  }, [renderMain])
 
   const rebuild = useCallback(() => {
     const committed = committedRef.current
@@ -173,9 +284,25 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, committed.width, committed.height)
     if (baseRef.current) ctx.drawImage(baseRef.current, 0, 0, committed.width, committed.height)
-    strokesRef.current.forEach((s) => paintStroke(ctx, s))
+    strokesRef.current.forEach((st) => paintStroke(ctx, st))
     renderMain()
   }, [renderMain])
+
+  const scheduleRender = useCallback(() => {
+    if (rafRef.current) return
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0
+      if (needRebuildRef.current) { needRebuildRef.current = false; rebuild() } else renderMain()
+    })
+  }, [renderMain, rebuild])
+
+  // ---- history: every change keeps the list before it, so undo / redo also covers moves, pastes and deletes ----
+  const pushHistory = () => { undoRef.current.push(strokesRef.current); redoRef.current = [] }
+  const pruneSelection = () => {
+    const have = new Set(strokesRef.current.map((st) => st.id))
+    selRef.current.ids = new Set([...selRef.current.ids].filter((id) => have.has(id)))
+  }
+  const clearSelection = () => { selRef.current = { ids: new Set(), region: null } }
 
   // (Re)create the canvases whenever the size changes
   useEffect(() => {
@@ -246,9 +373,9 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
     setEditor(null)
     const text = ed.text.replace(/\s+$/, '')
     if (!text.trim()) return
-    const s = { tool: 'text', color, fontSize, bold, font: fontCss, text, x: ed.x, y: ed.y }
-    strokesRef.current.push(s)
-    redoRef.current = []
+    const s = { id: nextId(), tool: 'text', color, fontSize, bold, font: fontCss, text, x: ed.x, y: ed.y }
+    pushHistory()
+    strokesRef.current = [...strokesRef.current, s]
     paintStroke(committedRef.current.getContext('2d'), s)
     renderMain()
     bump()
@@ -256,6 +383,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
 
   function selectTool(id) {
     commitText()
+    if (id !== 'select') { clearSelection(); renderMain(); bump() }
     setTool(id)
     // On small screens the canvas is shown shrunk, so the default text would look tiny: start at a size that is
     // readable on screen (~20px). On desktop the canvas is close to full size and this changes nothing (stays 36).
@@ -298,12 +426,54 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
       textDownRef.current = pointFromEvent(e) // the typing box opens on release, so it can keep the keyboard focus
       return
     }
+    if (tool === 'select') {
+      canvasRef.current.setPointerCapture(e.pointerId)
+      const p = pointFromEvent(e)
+      const scale = canvasRef.current.width / (canvasRef.current.clientWidth || canvasRef.current.width)
+      const sel = selRef.current
+      const sb = sel.ids.size ? selectionBounds() : null
+      const inSel = sb && p.x >= sb.x - 4 && p.x <= sb.x + sb.w + 4 && p.y >= sb.y - 4 && p.y <= sb.y + sb.h + 4
+      let hit = null
+      if (!inSel) {
+        const vis = visibleStrokes()
+        for (let i = vis.length - 1; i >= 0 && !hit; i--) if (selectable(vis[i]) && hitStroke(vis[i], p, 8 * scale)) hit = vis[i]
+      }
+      if (inSel) {
+        dragRef.current = { mode: 'move', start: p, base: strokesRef.current, moved: false }
+      } else if (hit) {
+        selRef.current = { ids: e.shiftKey ? new Set([...sel.ids, hit.id]) : new Set([hit.id]), region: null }
+        dragRef.current = { mode: 'move', start: p, base: strokesRef.current, moved: false }
+      } else {
+        if (!e.shiftKey) clearSelection()
+        dragRef.current = { mode: 'marquee', start: p, cur: p }
+      }
+      bump()
+      scheduleRender()
+      return
+    }
     canvasRef.current.setPointerCapture(e.pointerId)
-    curRef.current = { tool, color, width: lineW, points: [pointFromEvent(e)] }
+    curRef.current = { id: nextId(), tool, color, width: lineW, points: [pointFromEvent(e)] }
     scheduleRender()
   }
 
   function onPointerMove(e) {
+    const drag = dragRef.current
+    if (drag) {
+      const p = pointFromEvent(e)
+      if (drag.mode === 'marquee') {
+        drag.cur = p
+      } else {
+        const dx = p.x - drag.start.x
+        const dy = p.y - drag.start.y
+        if (!drag.moved && Math.hypot(dx, dy) < 3) return
+        drag.moved = true
+        const ids = selRef.current.ids
+        strokesRef.current = drag.base.map((st) => (ids.has(st.id) ? translateStroke(st, dx, dy) : st))
+        needRebuildRef.current = true
+      }
+      scheduleRender()
+      return
+    }
     const cur = curRef.current
     if (!cur) return
     const events = e.nativeEvent.getCoalescedEvents?.() || []
@@ -321,6 +491,28 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
   }
 
   function endStroke() {
+    const drag = dragRef.current
+    if (drag) {
+      dragRef.current = null
+      if (drag.mode === 'move') {
+        if (drag.moved) { undoRef.current.push(drag.base); redoRef.current = [] }
+        rebuild()
+      } else {
+        const r = normRect(drag.start, drag.cur)
+        if (r.w > 4 || r.h > 4) {
+          const ids = new Set(visibleStrokes().filter((st) => selectable(st) && intersects(boundsOf(st), r)).map((st) => st.id))
+          const add = ids.size ? [...selRef.current.ids, ...ids] : [...selRef.current.ids]
+          const c = canvasRef.current
+          const x0 = Math.max(0, r.x)
+          const y0 = Math.max(0, r.y)
+          const region = ids.size || selRef.current.ids.size ? null : { x: x0, y: y0, w: Math.min(c.width, r.x + r.w) - x0, h: Math.min(c.height, r.y + r.h) - y0 }
+          selRef.current = { ids: new Set(add), region: region && region.w > 4 && region.h > 4 ? region : null }
+        }
+        renderMain()
+      }
+      bump()
+      return
+    }
     if (textDownRef.current) {
       const p = textDownRef.current
       textDownRef.current = null
@@ -334,8 +526,8 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
       renderMain()
       return
     }
-    strokesRef.current.push(cur)
-    redoRef.current = []
+    pushHistory()
+    strokesRef.current = [...strokesRef.current, cur]
     paintStroke(committedRef.current.getContext('2d'), cur)
     renderMain()
     bump()
@@ -343,33 +535,102 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
 
   // ---- undo / redo / clear ----
   const undo = useCallback(() => {
-    if (curRef.current) return
-    const s = strokesRef.current.pop()
-    if (!s) return
-    redoRef.current.push(s)
+    if (curRef.current || dragRef.current) return
+    const prev = undoRef.current.pop()
+    if (!prev) return
+    redoRef.current.push(strokesRef.current)
+    strokesRef.current = prev
+    pruneSelection()
     rebuild()
     bump()
   }, [rebuild, bump])
 
   const redo = useCallback(() => {
-    if (curRef.current) return
-    const s = redoRef.current.pop()
-    if (!s) return
-    strokesRef.current.push(s)
-    paintStroke(committedRef.current.getContext('2d'), s)
-    renderMain()
+    if (curRef.current || dragRef.current) return
+    const next = redoRef.current.pop()
+    if (!next) return
+    undoRef.current.push(strokesRef.current)
+    strokesRef.current = next
+    pruneSelection()
+    rebuild()
     bump()
-  }, [renderMain, bump])
+  }, [rebuild, bump])
 
   function clearAll() {
     if (!strokesRef.current.length && !baseRef.current) return
-    const s = { tool: 'clear' }
-    strokesRef.current.push(s)
-    redoRef.current = []
-    paintStroke(committedRef.current.getContext('2d'), s)
+    pushHistory()
+    strokesRef.current = [...strokesRef.current, { tool: 'clear' }]
+    clearSelection()
+    rebuild()
+    bump()
+  }
+
+  // ---- select / copy / paste ----
+  // A box dragged over empty canvas (nothing vector inside) selects a region of pixels, so older drawings can be copied too.
+  function captureRegion(r) {
+    const x = Math.max(0, Math.floor(r.x))
+    const y = Math.max(0, Math.floor(r.y))
+    const w = Math.max(1, Math.floor(r.w))
+    const h = Math.max(1, Math.floor(r.h))
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const cx = c.getContext('2d')
+    cx.drawImage(committedRef.current, x, y, w, h, 0, 0, w, h)
+    try { // white paper becomes see-through, so the copy doesn't hide what is underneath it
+      const d = cx.getImageData(0, 0, w, h)
+      for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 247 && d.data[i + 1] > 247 && d.data[i + 2] > 247) d.data[i + 3] = 0
+      cx.putImageData(d, 0, 0)
+    } catch { /* keep the white background */ }
+    return { id: nextId(), tool: 'bitmap', x, y, w, h, canvas: c }
+  }
+
+  function copySelection() {
+    commitText()
+    const sel = selRef.current
+    let items = visibleStrokes().filter((st) => sel.ids.has(st.id))
+    if (!items.length && sel.region) items = [captureRegion(sel.region)]
+    if (!items.length) return false
+    drawClipboard = { items, pastes: 0 }
+    bump()
+    return true
+  }
+
+  function pasteSelection() {
+    if (!drawClipboard) return
+    commitText()
+    drawClipboard.pastes += 1
+    const off = 28 * drawClipboard.pastes
+    const items = drawClipboard.items.map((st) => ({ ...translateStroke(st, off, off), id: nextId() }))
+    pushHistory()
+    strokesRef.current = [...strokesRef.current, ...items]
+    selRef.current = { ids: new Set(items.map((st) => st.id)), region: null }
+    setTool('select')
+    rebuild()
+    bump()
+  }
+
+  function duplicateSelection() {
+    if (copySelection()) pasteSelection()
+  }
+
+  function deleteSelection() {
+    const ids = selRef.current.ids
+    if (!ids.size) return
+    pushHistory()
+    strokesRef.current = strokesRef.current.filter((st) => !ids.has(st.id))
+    clearSelection()
+    rebuild()
+    bump()
+  }
+
+  function selectAll() {
+    selRef.current = { ids: new Set(visibleStrokes().filter(selectable).map((st) => st.id)), region: null }
+    setTool('select')
     renderMain()
     bump()
   }
+  actionsRef.current = { copySelection, pasteSelection, duplicateSelection, deleteSelection, selectAll, clearSelection: () => { clearSelection(); renderMain(); bump() } }
 
   const requestClose = useCallback(() => {
     if (savingRef.current) return
@@ -390,8 +651,24 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         redo()
+      } else if (mod && e.key.toLowerCase() === 'c' && (selRef.current.ids.size || selRef.current.region)) {
+        e.preventDefault()
+        actionsRef.current.copySelection()
+      } else if (mod && e.key.toLowerCase() === 'v' && drawClipboard) {
+        e.preventDefault()
+        actionsRef.current.pasteSelection()
+      } else if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault() // browsers use Ctrl+D for bookmarks
+        actionsRef.current.duplicateSelection()
+      } else if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        actionsRef.current.selectAll()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selRef.current.ids.size) {
+        e.preventDefault()
+        actionsRef.current.deleteSelection()
       } else if (e.key === 'Escape') {
-        requestClose()
+        if (selRef.current.ids.size || selRef.current.region) actionsRef.current.clearSelection()
+        else requestClose()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -410,8 +687,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
     setSaving(true)
     setError('')
     try {
-      renderMain()
-      const canvas = canvasRef.current
+      const canvas = committedRef.current // the finished picture, without the dashed selection outline
       let dataUrl = canvas.toDataURL('image/png')
       if (dataUrl.length > 3_000_000) dataUrl = canvas.toDataURL('image/jpeg', 0.9) // very busy drawings: smaller file
       await onSave(dataUrl)
@@ -422,12 +698,12 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
     }
   }
 
-  const canUndo = counts.strokes > 0
+  const canUndo = counts.undo > 0
   const canRedo = counts.redo > 0
   const hasUnplacedText = !!editor?.text.trim()
-  const canSave = canUndo || hasUnplacedText
+  const canSave = counts.strokes > 0 || hasUnplacedText
   const canChangeSize = !initialSrc && counts.strokes === 0 && !editor
-  const showColour = tool !== 'eraser'
+  const showColour = tool !== 'eraser' && tool !== 'select'
   const isText = tool === 'text'
   const textStyle = editor?.geom && {
     fontFamily: fontCss,
@@ -530,6 +806,13 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
                 <Bold size={15} />
               </button>
             </div>
+          ) : tool === 'select' ? (
+            <div className="flex items-center gap-1 flex-wrap">
+              <button type="button" disabled={!counts.sel} onClick={() => actionsRef.current.copySelection()} className={`${btn} gap-1 border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Copy (Ctrl+C)"><Copy size={15} /> Copy</button>
+              <button type="button" disabled={!counts.clip} onClick={() => actionsRef.current.pasteSelection()} className={`${btn} gap-1 border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Paste (Ctrl+V)"><ClipboardPaste size={15} /> Paste</button>
+              <button type="button" disabled={!counts.sel} onClick={() => actionsRef.current.duplicateSelection()} className={`${btn} gap-1 border-line text-muted bg-surface hover:border-accent hover:text-accent`} title="Duplicate (Ctrl+D)"><CopyPlus size={15} /> Duplicate</button>
+              <button type="button" disabled={!counts.sel} onClick={() => actionsRef.current.deleteSelection()} className={`${btn} gap-1 border-line text-muted bg-surface hover:border-danger hover:text-danger`} title="Delete selected (Del)"><Trash2 size={15} /> Delete</button>
+            </div>
           ) : (
             <label className="flex items-center gap-2 text-xs text-muted">
               Size
@@ -573,7 +856,7 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
               width: 'auto',
               height: 'auto',
               touchAction: 'none',
-              cursor: isText ? 'text' : 'crosshair',
+              cursor: isText ? 'text' : tool === 'select' ? 'default' : 'crosshair',
             }}
           />
 
@@ -640,7 +923,9 @@ export default function DrawingModal({ initialSrc, onSave, onClose }) {
             {error ||
               (isText
                 ? 'Click where the text should go, then type. Enter = new line · Ctrl+Enter or click elsewhere = place it · Esc = cancel.'
-                : 'Tip: Ctrl+Z undoes. Works with mouse, touch and stylus.')}
+                : tool === 'select'
+                  ? 'Click a shape / line / text to select it (Shift = add more), or drag a box around things. Drag to move · Ctrl+D duplicates · Ctrl+C / Ctrl+V copy & paste · Del removes. Drag a box over empty drawing to copy that area.'
+                  : 'Tip: Ctrl+Z undoes. Select tool (arrow) moves and copies things. Works with mouse, touch and stylus.')}
           </p>
           <div className="flex gap-2">
             <button type="button" className="btn-ghost" onClick={requestClose} disabled={saving}>Cancel</button>

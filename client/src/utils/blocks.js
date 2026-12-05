@@ -1,4 +1,5 @@
 import { asArray } from './trackerUtils.js'
+import { hasContent } from './richText.js'
 
 // A note is an ordered list of blocks:
 //   { id, type: 'text',    text }
@@ -59,7 +60,7 @@ export function savableBlocks(blocks) {
   const out = []
   for (const b of blocks) {
     if (b.type === 'text') {
-      if (b.text && b.text.trim()) out.push({ id: b.id, type: 'text', text: b.text })
+      if (hasContent(b.text)) out.push({ id: b.id, type: 'text', text: b.text })
     } else if (isMedia(b) && b.assetId) {
       out.push({ id: b.id, type: b.type, assetId: b.assetId, width: b.width || DEFAULT_WIDTH[b.type] })
     }
