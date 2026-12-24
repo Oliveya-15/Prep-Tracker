@@ -1,25 +1,82 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Bold, Italic, Underline, Strikethrough, Highlighter, Palette, Heading1, Heading2, Heading3,
-  List, ListOrdered, Quote, Minus, RemoveFormatting,
+  List, ListOrdered, Quote, Minus, RemoveFormatting, PaintBucket,
 } from 'lucide-react'
-import { RT_MARK, fromEditorHtml, hasContent, toEditorHtml } from '../../utils/richText.js'
+import { fromEditorHtml, hasContent, isDarkColor, richBg, rtMark, toEditorHtml } from '../../utils/richText.js'
 
 const TEXT_COLORS = [
-  { label: 'Default', value: null },
-  { label: 'Red', value: '#dc2626' },
-  { label: 'Orange', value: '#d97706' },
-  { label: 'Green', value: '#16a34a' },
-  { label: 'Blue', value: '#2563eb' },
-  { label: 'Purple', value: '#9333ea' },
+  { label: 'Black', value: '#111827' }, { label: 'Dark grey', value: '#374151' }, { label: 'Grey', value: '#6b7280' }, { label: 'Light grey', value: '#9ca3af' },
+  { label: 'Silver', value: '#d1d5db' }, { label: 'White', value: '#ffffff' }, { label: 'Maroon', value: '#7f1d1d' }, { label: 'Brown', value: '#78350f' },
+  { label: 'Red', value: '#dc2626' }, { label: 'Orange', value: '#ea580c' }, { label: 'Amber', value: '#d97706' }, { label: 'Yellow', value: '#ca8a04' },
+  { label: 'Lime', value: '#65a30d' }, { label: 'Green', value: '#16a34a' }, { label: 'Emerald', value: '#059669' }, { label: 'Teal', value: '#0d9488' },
+  { label: 'Cyan', value: '#0891b2' }, { label: 'Sky', value: '#0284c7' }, { label: 'Blue', value: '#2563eb' }, { label: 'Indigo', value: '#4f46e5' },
+  { label: 'Violet', value: '#7c3aed' }, { label: 'Purple', value: '#9333ea' }, { label: 'Fuchsia', value: '#c026d3' }, { label: 'Pink', value: '#db2777' },
+  { label: 'Rose', value: '#e11d48' }, { label: 'Dark red', value: '#991b1b' }, { label: 'Dark orange', value: '#9a3412' }, { label: 'Olive', value: '#854d0e' },
+  { label: 'Dark green', value: '#166534' }, { label: 'Navy', value: '#1e40af' }, { label: 'Deep purple', value: '#6b21a8' }, { label: 'Black blue', value: '#0f172a' },
 ]
 const HIGHLIGHTS = [
-  { label: 'Yellow', value: '#fde68a' },
-  { label: 'Green', value: '#bbf7d0' },
-  { label: 'Pink', value: '#fbcfe8' },
-  { label: 'Blue', value: '#bfdbfe' },
-  { label: 'None', value: null },
+  { label: 'Lemon', value: '#fef08a' }, { label: 'Yellow', value: '#fde68a' }, { label: 'Peach', value: '#fed7aa' }, { label: 'Salmon', value: '#fecaca' },
+  { label: 'Blush', value: '#fecdd3' }, { label: 'Pink', value: '#fbcfe8' }, { label: 'Orchid', value: '#f5d0fe' }, { label: 'Lilac', value: '#e9d5ff' },
+  { label: 'Lavender', value: '#ddd6fe' }, { label: 'Periwinkle', value: '#c7d2fe' }, { label: 'Blue', value: '#bfdbfe' }, { label: 'Sky', value: '#bae6fd' },
+  { label: 'Aqua', value: '#a5f3fc' }, { label: 'Teal', value: '#99f6e4' }, { label: 'Mint', value: '#a7f3d0' }, { label: 'Green', value: '#bbf7d0' },
+  { label: 'Lime', value: '#d9f99d' }, { label: 'Cream', value: '#fef9c3' }, { label: 'Light grey', value: '#e5e7eb' }, { label: 'Grey', value: '#d1d5db' },
+  { label: 'Strong gold', value: '#fbbf24' }, { label: 'Strong red', value: '#f87171' }, { label: 'Strong blue', value: '#60a5fa' }, { label: 'Strong green', value: '#34d399' },
 ]
+// whole note area (kept light so text stays readable; a few dark ones switch the text to white)
+const AREA_COLORS = [
+  { label: 'Cream', value: '#fffbeb' }, { label: 'Rose', value: '#fef2f2' }, { label: 'Blush', value: '#fff1f2' }, { label: 'Pink', value: '#fdf2f8' },
+  { label: 'Lilac', value: '#faf5ff' }, { label: 'Violet', value: '#f5f3ff' }, { label: 'Indigo', value: '#eef2ff' }, { label: 'Blue', value: '#eff6ff' },
+  { label: 'Sky', value: '#f0f9ff' }, { label: 'Cyan', value: '#ecfeff' }, { label: 'Teal', value: '#f0fdfa' }, { label: 'Mint', value: '#ecfdf5' },
+  { label: 'Lime', value: '#f7fee7' }, { label: 'Lemon', value: '#fefce8' }, { label: 'Snow', value: '#f8fafc' }, { label: 'Grey', value: '#f3f4f6' },
+  { label: 'Slate (dark)', value: '#1f2937' }, { label: 'Night (dark)', value: '#0f172a' }, { label: 'Navy (dark)', value: '#1e3a8a' }, { label: 'Forest (dark)', value: '#14532d' },
+]
+
+function loadRecent() {
+  try { return JSON.parse(localStorage.getItem('prep-rt-recent') || '[]') } catch { return [] }
+}
+function saveRecent(color) {
+  try {
+    const next = [color, ...loadRecent().filter((c) => c !== color)].slice(0, 8)
+    localStorage.setItem('prep-rt-recent', JSON.stringify(next))
+  } catch { /* ignore */ }
+}
+
+// Colour popover: a grid of ready colours, your recent colours, and a "pick any colour" box.
+function ColorPopover({ title, colors, noneLabel, align = 'left', onPick }) {
+  const [custom, setCustom] = useState('#2563eb')
+  const [recent, setRecent] = useState(loadRecent)
+  const pick = (value) => { if (value) { saveRecent(value); setRecent(loadRecent()) } onPick(value) }
+  const sw = 'w-[22px] h-[22px] rounded-md border border-black/15 hover:scale-110 transition'
+  return (
+    <div
+      className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-1 z-30 w-[244px] p-2.5 bg-surface border border-line rounded-xl shadow-xl`}
+      onMouseDown={(e) => { if (e.target.tagName !== 'INPUT') e.preventDefault() }}
+    >
+      <div className="font-mono text-[10.5px] uppercase tracking-wide text-muted mb-1.5">{title}</div>
+      <div className="grid grid-cols-8 gap-1.5">
+        {colors.map((c) => (
+          <button key={c.value} type="button" title={c.label} aria-label={`${title} ${c.label}`} className={sw} style={{ background: c.value }} onClick={() => pick(c.value)} />
+        ))}
+      </div>
+      {recent.length > 0 && (
+        <>
+          <div className="font-mono text-[10.5px] uppercase tracking-wide text-muted mt-2.5 mb-1.5">Recent</div>
+          <div className="grid grid-cols-8 gap-1.5">
+            {recent.map((c) => <button key={c} type="button" title={c} aria-label={`Recent colour ${c}`} className={sw} style={{ background: c }} onClick={() => pick(c)} />)}
+          </div>
+        </>
+      )}
+      <div className="font-mono text-[10.5px] uppercase tracking-wide text-muted mt-2.5 mb-1.5">Any colour</div>
+      <div className="flex items-center gap-2">
+        <input type="color" value={custom} onChange={(e) => setCustom(e.target.value)} className="w-9 h-7 p-0 border border-line rounded cursor-pointer bg-transparent" aria-label="Pick any colour" />
+        <span className="font-mono text-[11px] text-muted flex-1">{custom}</span>
+        <button type="button" className="text-xs font-mono px-2.5 py-1 rounded-md bg-accent text-white hover:opacity-90" onClick={() => pick(custom)}>Apply</button>
+      </div>
+      <button type="button" className="mt-2 w-full text-xs font-mono px-2 py-1.5 rounded-md border border-line text-muted hover:text-ink hover:bg-surface-alt" onClick={() => onPick(null)}>{noneLabel}</button>
+    </div>
+  )
+}
 
 // execCommand is old but is still the one thing every browser supports for this, and needs no extra libraries.
 function exec(cmd, value = null) {
@@ -41,7 +98,10 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
   const [focused, setFocused] = useState(false)
   const [empty, setEmpty] = useState(!hasContent(text))
   const [active, setActive] = useState({})
-  const [popup, setPopup] = useState(null) // 'color' | 'highlight' | null
+  const [popup, setPopup] = useState(null) // 'color' | 'highlight' | 'area' | null
+  const [bg, setBg] = useState(() => richBg(text)) // colour of the whole note area
+  const bgRef = useRef(bg)
+  const savedRange = useRef(null) // the selection, remembered while a colour popover is open
 
   // Fill the editor once. After that the browser owns the content (re-writing it would move your cursor).
   useLayoutEffect(() => {
@@ -56,9 +116,9 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
   const emit = useCallback(() => {
     const el = editorRef.current
     if (!el) return
-    const stored = fromEditorHtml(el.innerHTML)
+    const stored = fromEditorHtml(el.innerHTML, bgRef.current)
     setEmpty(!hasContent(stored))
-    onChange(hasContent(stored) ? stored : RT_MARK)
+    onChange(hasContent(stored) ? stored : rtMark(bgRef.current))
   }, [onChange])
 
   const refreshActive = useCallback(() => {
@@ -77,7 +137,10 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
     if (!focused) return undefined
     const onSel = () => {
       const sel = window.getSelection()
-      if (sel?.anchorNode && editorRef.current?.contains(sel.anchorNode)) refreshActive()
+      if (sel?.anchorNode && editorRef.current?.contains(sel.anchorNode)) {
+        refreshActive()
+        if (sel.rangeCount) savedRange.current = sel.getRangeAt(0).cloneRange()
+      }
     }
     document.addEventListener('selectionchange', onSel)
     return () => document.removeEventListener('selectionchange', onSel)
@@ -85,10 +148,23 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
 
   function run(fn) {
     editorRef.current?.focus()
+    // the colour box steals the selection, so put it back before applying a colour
+    if (savedRange.current) {
+      const sel = window.getSelection()
+      sel.removeAllRanges()
+      sel.addRange(savedRange.current)
+    }
     fn()
     emit()
     refreshActive()
     setPopup(null)
+  }
+
+  function setAreaColor(value) {
+    bgRef.current = value
+    setBg(value)
+    setPopup(null)
+    emit()
   }
 
   const toggleBlock = (tag) => run(() => {
@@ -167,6 +243,7 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
       ref={wrapRef}
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
+        if (!document.hasFocus()) return // the browser's own colour dialog took focus — keep the toolbar open
         if (!wrapRef.current?.contains(e.relatedTarget)) { setFocused(false); setPopup(null) }
       }}
     >
@@ -189,44 +266,45 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
           <div className="relative">
             <Tool icon={Palette} label="Text colour" on={popup === 'color'} onClick={() => setPopup(popup === 'color' ? null : 'color')} />
             {popup === 'color' && (
-              <div className="absolute left-0 top-full mt-1 z-20 flex gap-1.5 p-2 bg-surface border border-line rounded-lg shadow-lg" onMouseDown={keep}>
-                {TEXT_COLORS.map((c) => (
-                  <button
-                    key={c.label}
-                    type="button"
-                    title={c.label}
-                    aria-label={`Text colour ${c.label}`}
-                    onClick={() => run(() => (c.value ? execStyled('foreColor', c.value) : exec('removeFormat')))}
-                    className="w-5 h-5 rounded-full border border-line"
-                    style={{ background: c.value || 'linear-gradient(135deg,#fff 48%,#182420 50%)' }}
-                  />
-                ))}
-              </div>
+              <ColorPopover
+                title="Text colour"
+                colors={TEXT_COLORS}
+                noneLabel="Reset to default colour"
+                onPick={(v) => run(() => (v ? execStyled('foreColor', v) : exec('removeFormat')))}
+              />
             )}
           </div>
           <div className="relative">
-            <Tool icon={Highlighter} label="Highlight" on={popup === 'highlight'} onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')} />
+            <Tool icon={Highlighter} label="Highlight (colour behind the words)" on={popup === 'highlight'} onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')} />
             {popup === 'highlight' && (
-              <div className="absolute left-0 top-full mt-1 z-20 flex gap-1.5 p-2 bg-surface border border-line rounded-lg shadow-lg" onMouseDown={keep}>
-                {HIGHLIGHTS.map((c) => (
-                  <button
-                    key={c.label}
-                    type="button"
-                    title={c.label}
-                    aria-label={`Highlight ${c.label}`}
-                    onClick={() => run(() => execStyled('hiliteColor', c.value || 'transparent'))}
-                    className="w-5 h-5 rounded border border-line"
-                    style={{ background: c.value || 'linear-gradient(135deg,#fff 48%,#dc2626 50%)' }}
-                  />
-                ))}
-              </div>
+              <ColorPopover
+                title="Highlight colour"
+                colors={HIGHLIGHTS}
+                noneLabel="Remove highlight"
+                onPick={(v) => run(() => execStyled('hiliteColor', v || 'transparent'))}
+              />
+            )}
+          </div>
+          <div className="relative">
+            <Tool icon={PaintBucket} label="Note background colour (the whole text area)" on={popup === 'area' || !!bg} onClick={() => setPopup(popup === 'area' ? null : 'area')} />
+            {popup === 'area' && (
+              <ColorPopover
+                title="Note background"
+                colors={AREA_COLORS}
+                noneLabel="No background"
+                align="right"
+                onPick={(v) => setAreaColor(v)}
+              />
             )}
           </div>
           <Tool icon={RemoveFormatting} label="Clear formatting" onClick={() => run(() => { exec('removeFormat'); exec('formatBlock', 'div') })} />
         </div>
       )}
 
-      <div className={`relative rounded-lg border bg-bg transition ${focused ? 'border-accent' : 'border-line'}`}>
+      <div
+        className={`relative rounded-lg border transition ${bg ? '' : 'bg-bg'} ${focused ? 'border-accent' : 'border-line'}`}
+        style={bg ? { background: bg, color: isDarkColor(bg) ? '#f8fafc' : undefined } : undefined}
+      >
         <div
           ref={editorRef}
           contentEditable
@@ -237,7 +315,7 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
           spellCheck
           data-placeholder={placeholder}
           data-empty={empty ? 'true' : 'false'}
-          className={`rich-edit text-[13px] text-ink px-2.5 py-2 focus:outline-none ${padRight ? 'pr-8' : ''}`}
+          className={`rich-edit text-[13px] ${bg && isDarkColor(bg) ? 'text-inherit' : 'text-ink'} px-2.5 py-2 focus:outline-none ${padRight ? 'pr-8' : ''}`}
           onInput={emit}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}

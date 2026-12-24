@@ -21,6 +21,8 @@ function RequireAuth({ children }) {
 
 function Shell() {
   const [navOpen, setNavOpen] = useState(false)
+  const { pathname } = useLocation()
+  const wide = pathname === '/' // the Dashboard uses the full screen width; other pages stay narrower for easy reading
 
   return (
     <PagesProvider>
@@ -33,7 +35,7 @@ function Shell() {
 
         <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
 
-        <div className="flex-1 min-w-0 px-5 py-7 md:px-9 md:py-8 max-w-4xl">
+        <div className={`flex-1 min-w-0 px-5 py-7 md:px-9 md:py-8 ${wide ? 'max-w-[1700px]' : 'max-w-4xl'}`}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/dsa" element={<DSA />} />

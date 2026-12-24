@@ -1,8 +1,22 @@
 // Formatted notes are stored as a small, safe subset of HTML inside the normal text block.
 // The marker at the start tells them apart from older plain-text notes, so the server needs no change.
 export const RT_MARK = '<!--rt-->'
+// The marker can also carry the note's background colour: <!--rt bg=#fef3c7-->
+const RT_RE = /^<!--rt(?: bg=(#[0-9a-fA-F]{3,8}))?-->/
 
-export const isRich = (text) => typeof text === 'string' && text.startsWith(RT_MARK)
+export const isRich = (text) => typeof text === 'string' && RT_RE.test(text)
+export const richBg = (text) => (isRich(text) ? text.match(RT_RE)[1] || null : null)
+export const rtMark = (bg) => (bg ? `<!--rt bg=${bg}-->` : RT_MARK)
+const richBody = (text) => text.replace(RT_RE, '')
+
+// Is this colour dark? (so the text can switch to white on a dark note background)
+export function isDarkColor(hex) {
+  const h = (hex || '').replace('#', '')
+  if (h.length !== 3 && h.length !== 6) return false
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5
+}
 
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -66,7 +80,7 @@ export function sanitizeHtml(html) {
 // HTML shown inside the editor for a stored text block (plain-text notes are escaped, newlines kept).
 export function toEditorHtml(text) {
   if (!text) return ''
-  if (isRich(text)) return sanitizeHtml(text.slice(RT_MARK.length))
+  if (isRich(text)) return sanitizeHtml(richBody(text))
   return escapeHtml(text).replace(/\n/g, '<br>')
 }
 
@@ -74,7 +88,7 @@ export function toEditorHtml(text) {
 export function toPlainText(text) {
   if (!text) return ''
   if (!isRich(text)) return text
-  const doc = new DOMParser().parseFromString(`<body>${text.slice(RT_MARK.length)}</body>`, 'text/html')
+  const doc = new DOMParser().parseFromString(`<body>${richBody(text)}</body>`, 'text/html')
   return (doc.body.innerText ?? doc.body.textContent ?? '').replace(/ /g, ' ')
 }
 
@@ -86,7 +100,7 @@ export function hasContent(text) {
 }
 
 // editor innerHTML -> stored text
-export function fromEditorHtml(html) {
+export function fromEditorHtml(html, bg = null) {
   const clean = sanitizeHtml(html)
-  return clean ? RT_MARK + clean : ''
+  return clean ? rtMark(bg) + clean : ''
 }

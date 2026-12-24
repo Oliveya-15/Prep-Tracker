@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "seed": "node src/seed/seedContent.js"
+    "seed": "node src/seed/seedContent.js",
+    "seed:month2": "node src/seed/seedMonthTwo.js"
   },
   "keywords": [],
   "author": "",
