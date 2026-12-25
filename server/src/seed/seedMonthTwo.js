@@ -6,35 +6,29 @@ import TrackerDay from '../models/TrackerDay.js'
 import { dsaDaysM2 } from './monthTwoContent.js'
 import mongoose from 'mongoose'
 
-// Adds DSA Month 2 (28 days) to your database. Safe to run: it never touches Month 1, Aptitude,
-// your progress or your notes, and it refuses to run twice.
+// Puts the DSA Month 2 plan (28 days) into your database.
+//  - Day not there yet  -> it is created.
+//  - Day already there  -> its title / key ideas / tasks are REPLACED with this plan (so old or empty Month 2 days get fixed).
+// It never touches Month 1, Aptitude, your notes or your ticks. (Ticks are stored by task position, so if you had already
+// ticked tasks on a Month 2 day, re-check that day after running this.) Safe to run more than once.
 async function run() {
   if (!process.env.MONGO_URI) {
     console.error('MONGO_URI is not set. Check your server/.env file first.')
     process.exit(1)
   }
-
   await connectDB(process.env.MONGO_URI)
 
-  const existing = await TrackerDay.countDocuments({ trackerType: 'dsa', month: 2 })
-  if (existing > 0) {
-    console.log(`[seed:month2] DSA Month 2 already exists (${existing} days found) — nothing changed.`)
-    await mongoose.disconnect()
-    return
-  }
-
-  const docs = dsaDaysM2.map((d) => ({
-    trackerType: 'dsa',
-    month: 2,
-    week: d.week,
-    dayNumber: d.n,
-    title: d.title,
-    concept: d.concept,
-    tasks: d.tasks,
+  const ops = dsaDaysM2.map((d) => ({
+    updateOne: {
+      filter: { trackerType: 'dsa', month: 2, dayNumber: d.n },
+      update: { $set: { week: d.week, title: d.title, concept: d.concept, tasks: d.tasks } },
+      upsert: true,
+    },
   }))
-  await TrackerDay.insertMany(docs)
-  console.log(`[seed:month2] Inserted ${docs.length} DSA days for Month 2. Refresh the DSA page and click "M2".`)
-
+  const res = await TrackerDay.bulkWrite(ops)
+  console.log(`[seed:month2] Month 2 ready: ${res.upsertedCount} days created, ${res.modifiedCount} days updated.`)
+  const total = await TrackerDay.countDocuments({ trackerType: 'dsa', month: 2 })
+  console.log(`[seed:month2] Month 2 now has ${total} days. Refresh the DSA page and click "M2".`)
   await mongoose.disconnect()
 }
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Bold, Italic, Underline, Strikethrough, Highlighter, Palette, Heading1, Heading2, Heading3,
-  List, ListOrdered, Quote, Minus, RemoveFormatting, PaintBucket,
+  List, ListOrdered, Quote, Minus, RemoveFormatting, PaintBucket, IndentIncrease, IndentDecrease, ListTree,
 } from 'lucide-react'
-import { fromEditorHtml, hasContent, isDarkColor, richBg, rtMark, toEditorHtml } from '../../utils/richText.js'
+import { OL_STYLES, UL_STYLES, fromEditorHtml, hasContent, isDarkColor, richBg, rtMark, toEditorHtml } from '../../utils/richText.js'
 
 const TEXT_COLORS = [
   { label: 'Black', value: '#111827' }, { label: 'Dark grey', value: '#374151' }, { label: 'Grey', value: '#6b7280' }, { label: 'Light grey', value: '#9ca3af' },
@@ -74,6 +74,27 @@ function ColorPopover({ title, colors, noneLabel, align = 'left', onPick }) {
         <button type="button" className="text-xs font-mono px-2.5 py-1 rounded-md bg-accent text-white hover:opacity-90" onClick={() => pick(custom)}>Apply</button>
       </div>
       <button type="button" className="mt-2 w-full text-xs font-mono px-2 py-1.5 rounded-md border border-line text-muted hover:text-ink hover:bg-surface-alt" onClick={() => onPick(null)}>{noneLabel}</button>
+    </div>
+  )
+}
+
+const UL_SAMPLE = { disc: '•', circle: '○', square: '▪', dash: '–', arrow: '➜', check: '✓', star: '★', diamond: '◆' }
+const OL_SAMPLE = { decimal: '1.', 'lower-alpha': 'a.', 'upper-alpha': 'A.', 'lower-roman': 'i.', 'upper-roman': 'I.' }
+
+// Menu of bullet and number styles.
+function ListStylePopover({ onPick }) {
+  const cell = 'h-8 min-w-8 px-2 rounded-md border border-line bg-surface text-[14px] hover:bg-accent hover:text-white hover:border-accent transition'
+  return (
+    <div className="absolute left-0 top-full mt-1 z-30 w-[236px] p-2.5 bg-surface border border-line rounded-xl shadow-xl" onMouseDown={(e) => e.preventDefault()}>
+      <div className="font-mono text-[10.5px] uppercase tracking-wide text-muted mb-1.5">Bullet style</div>
+      <div className="flex flex-wrap gap-1.5">
+        {UL_STYLES.map((k) => <button key={k} type="button" className={cell} title={k} aria-label={`Bullet style ${k}`} onClick={() => onPick(k, false)}>{UL_SAMPLE[k]}</button>)}
+      </div>
+      <div className="font-mono text-[10.5px] uppercase tracking-wide text-muted mt-2.5 mb-1.5">Number style</div>
+      <div className="flex flex-wrap gap-1.5">
+        {OL_STYLES.map((k) => <button key={k} type="button" className={`${cell} font-mono text-[12px]`} title={k} aria-label={`Number style ${k}`} onClick={() => onPick(k, true)}>{OL_SAMPLE[k]}</button>)}
+      </div>
+      <p className="text-[11px] text-muted mt-2.5 leading-snug">Tip: press <b>Tab</b> inside a list to make a sub-bullet, <b>Shift+Tab</b> to go back out. Sub-bullets change shape on their own.</p>
     </div>
   )
 }
@@ -167,6 +188,28 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
     emit()
   }
 
+  // closest <ul>/<ol> around the caret (null when not in a list)
+  const currentList = () => {
+    let n = window.getSelection()?.anchorNode
+    while (n && n !== editorRef.current) {
+      if (n.nodeType === 1 && (n.tagName === 'UL' || n.tagName === 'OL')) return n
+      n = n.parentNode
+    }
+    return null
+  }
+
+  // choose a bullet / number style for the list the caret is in (starts a list first when there is none)
+  function applyListStyle(style, ordered) {
+    run(() => {
+      let list = currentList()
+      if (!list || (list.tagName === 'OL') !== ordered) {
+        exec(ordered ? 'insertOrderedList' : 'insertUnorderedList')
+        list = currentList()
+      }
+      if (list) list.setAttribute('data-ls', style)
+    })
+  }
+
   const toggleBlock = (tag) => run(() => {
     const current = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '')
     exec('formatBlock', current === tag ? 'div' : tag)
@@ -174,6 +217,16 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
 
   // "# " / "## " / "### " -> heading, "- " or "* " -> bullet list, "1. " -> numbered list, "> " -> quote
   function handleKeyDown(e) {
+    // Tab inside a list = sub-bullet, Shift+Tab = back out
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (currentList()) {
+        e.preventDefault()
+        exec(e.shiftKey ? 'outdent' : 'indent')
+        emit()
+        refreshActive()
+      }
+      return
+    }
     if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return
     const sel = window.getSelection()
     if (!sel || !sel.isCollapsed || !sel.anchorNode || !editorRef.current?.contains(sel.anchorNode)) return
@@ -248,7 +301,7 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
       }}
     >
       {focused && (
-        <div className="flex items-center flex-wrap gap-0.5 mb-1 px-1 py-0.5 rounded-lg border border-line bg-surface shadow-sm relative z-10" role="toolbar" aria-label="Text formatting">
+        <div className="sticky top-16 md:top-2 z-20 flex items-center flex-wrap gap-0.5 mb-1 px-1 py-0.5 rounded-lg border border-line bg-surface shadow-md" role="toolbar" aria-label="Text formatting">
           <Tool icon={Heading1} label="Big heading  (type # then space)" on={active.h1} onClick={() => toggleBlock('h1')} />
           <Tool icon={Heading2} label="Heading  (## then space)" on={active.h2} onClick={() => toggleBlock('h2')} />
           <Tool icon={Heading3} label="Small heading  (### then space)" on={active.h3} onClick={() => toggleBlock('h3')} />
@@ -260,6 +313,12 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
           <Sep />
           <Tool icon={List} label="Bullet points  (- then space)" on={active.ul} onClick={() => run(() => exec('insertUnorderedList'))} />
           <Tool icon={ListOrdered} label="Numbered list  (1. then space)" on={active.ol} onClick={() => run(() => exec('insertOrderedList'))} />
+          <div className="relative">
+            <Tool icon={ListTree} label="Bullet and number styles" on={popup === 'liststyle'} onClick={() => setPopup(popup === 'liststyle' ? null : 'liststyle')} />
+            {popup === 'liststyle' && <ListStylePopover onPick={applyListStyle} />}
+          </div>
+          <Tool icon={IndentIncrease} label="Sub-bullet  (Tab)" onClick={() => run(() => exec('indent'))} />
+          <Tool icon={IndentDecrease} label="Back out one level  (Shift+Tab)" onClick={() => run(() => exec('outdent'))} />
           <Tool icon={Quote} label="Quote  (> then space)" on={active.quote} onClick={() => toggleBlock('blockquote')} />
           <Tool icon={Minus} label="Divider line" onClick={() => run(() => exec('insertHorizontalRule'))} />
           <Sep />

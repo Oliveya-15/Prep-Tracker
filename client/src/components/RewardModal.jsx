@@ -3,6 +3,8 @@ import confetti from 'canvas-confetti'
 import { X, Gift, Swords, Volume2, VolumeX } from 'lucide-react'
 import BadgeMedal from './BadgeMedal.jsx'
 import { TIERS } from '../data/badges.js'
+import GameStage from './games/Games.jsx'
+import PrizeBlock from './PrizeBlock.jsx'
 
 // A tiny synthesized "ta-da" so the reveal feels like an event. Needs a click first (browser rule), which the reveal tap provides.
 function playChime(tierIndex) {
@@ -51,7 +53,7 @@ function celebrate(badge, big = true) {
 
 function Flow({ badges, viewOnly, onClose }) {
   const [idx, setIdx] = useState(0)
-  const [stage, setStage] = useState(viewOnly ? 'revealed' : 'sealed') // sealed -> opening -> revealed
+  const [stage, setStage] = useState(viewOnly ? 'revealed' : 'sealed') // sealed -> playing (mini game) -> opening -> revealed
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(false)
   useEffect(() => { mutedRef.current = muted }, [muted])
@@ -69,6 +71,11 @@ function Flow({ badges, viewOnly, onClose }) {
 
   function open() {
     if (stage !== 'sealed') return
+    if (badge.game && !viewOnly) { setStage('playing'); return }
+    reveal()
+  }
+
+  function reveal() {
     setStage('opening')
     setTimeout(() => {
       setStage('revealed')
@@ -118,7 +125,9 @@ function Flow({ badges, viewOnly, onClose }) {
           </div>
         )}
 
-        {stage !== 'revealed' ? (
+        {stage === 'playing' ? (
+          <GameStage game={badge.game} onDone={reveal} />
+        ) : stage !== 'revealed' ? (
           /* ---------- sealed capsule ---------- */
           <button
             type="button"
@@ -143,7 +152,7 @@ function Flow({ badges, viewOnly, onClose }) {
             </div>
             <h2 className="text-2xl font-bold font-mono mt-1">You unlocked something</h2>
             <p className="text-white/70 text-sm mt-1.5">
-              Day {badge.at} reached. <span className="font-semibold text-white group-hover:underline">Tap to open</span>
+              Day {badge.at} reached. <span className="font-semibold text-white group-hover:underline">{badge.game ? 'Tap to play & open' : 'Tap to open'}</span>
             </p>
           </button>
         ) : (
@@ -164,15 +173,10 @@ function Flow({ badges, viewOnly, onClose }) {
             </div>
             <p className="text-white/85 text-[14.5px] leading-relaxed mt-4 px-2">{badge.message}</p>
 
-            <div className="grid gap-2.5 mt-5 text-left">
-              <div className="rounded-xl border border-white/15 bg-white/[0.06] p-3.5">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-amber mb-1"><Gift size={13} /> Real-world reward</div>
-                <p className="text-[13.5px] text-white/90 leading-snug">{badge.reward}</p>
-              </div>
-              <div className="rounded-xl border border-white/15 bg-white/[0.06] p-3.5">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-accent-soft mb-1"><Swords size={13} /> Bonus quest (optional)</div>
-                <p className="text-[13.5px] text-white/90 leading-snug">{badge.quest}</p>
-              </div>
+            <PrizeBlock badge={badge} />
+            <div className="rounded-xl border border-white/15 bg-white/[0.06] p-3.5 mt-2.5 text-left">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-accent-soft mb-1"><Swords size={13} /> Bonus quest (optional)</div>
+              <p className="text-[13.5px] text-white/90 leading-snug">{badge.quest}</p>
             </div>
 
             <button className="btn-primary mx-auto mt-6" onClick={next}>

@@ -62,6 +62,25 @@ function AchievementShelf({ unlockedIds, completed, onOpen }) {
           )
         })}
       </div>
+
+      <div className="mt-5 pt-4 border-t border-line">
+        <div className="flex items-baseline justify-between flex-wrap gap-1 mb-2">
+          <div className="font-mono text-[11px] uppercase tracking-wide text-muted">🌱 Your Prep Garden</div>
+          <div className="text-[12px] text-muted">{unlocked.length} of {BADGES.length} planted — every achievement adds a flower or plant</div>
+        </div>
+        <div className="flex flex-wrap gap-2 rounded-xl bg-gradient-to-b from-sky-50 to-emerald-50 border border-line p-3">
+          {BADGES.map((b) => {
+            const has = unlockedIds.has(b.id)
+            return (
+              <button key={b.id} type="button" disabled={!has} onClick={() => has && onOpen(b)}
+                title={has ? `${b.flower.name} — ${b.flower.fact}` : `A seed is waiting (Day ${b.at})`}
+                className={`w-11 h-11 rounded-xl grid place-items-center text-2xl transition ${has ? 'bg-white shadow-sm hover:-translate-y-0.5 cursor-pointer' : 'opacity-35 grayscale cursor-default'}`}>
+                <span className={has ? 'flower-sway' : ''}>{has ? b.flower.emoji : '🌱'}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }

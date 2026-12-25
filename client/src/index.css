@@ -139,6 +139,24 @@
 .rich-edit ul { list-style: disc; }
 .rich-edit ol { list-style: decimal; }
 .rich-edit ul ul { list-style: circle; }
+.rich-edit ul ul ul { list-style: square; }
+.rich-edit ol ol { list-style: lower-alpha; }
+.rich-edit ol ol ol { list-style: lower-roman; }
+.rich-edit ul ol, .rich-edit ol ul { margin: .1em 0; }
+/* chosen bullet / number styles (the toolbar's list-style menu sets data-ls) */
+.rich-edit ul[data-ls="disc"] { list-style-type: disc; }
+.rich-edit ul[data-ls="circle"] { list-style-type: circle; }
+.rich-edit ul[data-ls="square"] { list-style-type: square; }
+.rich-edit ul[data-ls="dash"] { list-style-type: "– "; }
+.rich-edit ul[data-ls="arrow"] { list-style-type: "➜ "; }
+.rich-edit ul[data-ls="check"] { list-style-type: "✓ "; }
+.rich-edit ul[data-ls="star"] { list-style-type: "★ "; }
+.rich-edit ul[data-ls="diamond"] { list-style-type: "◆ "; }
+.rich-edit ol[data-ls="decimal"] { list-style-type: decimal; }
+.rich-edit ol[data-ls="lower-alpha"] { list-style-type: lower-alpha; }
+.rich-edit ol[data-ls="upper-alpha"] { list-style-type: upper-alpha; }
+.rich-edit ol[data-ls="lower-roman"] { list-style-type: lower-roman; }
+.rich-edit ol[data-ls="upper-roman"] { list-style-type: upper-roman; }
 .rich-edit li { padding-left: .1em; }
 .rich-edit blockquote { margin: .3em 0; padding: .1em .8em; border-left: 3px solid var(--color-accent); color: var(--color-muted); }
 .rich-edit hr { border: 0; border-top: 1px solid var(--color-line); margin: .6em 0; }
@@ -175,3 +193,8 @@
 .pmap-root::after { content: ''; position: absolute; inset: -6px; border-radius: 22px; border: 2px solid #7c3aed55; animation: pmap-pulse 2.4s ease-out infinite; }
 @keyframes pmap-pulse { 0% { transform: scale(.97); opacity: .9; } 100% { transform: scale(1.08); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pmap-vline, .pmap-root::after { animation: none; } }
+
+/* achievement garden */
+.flower-sway { display: inline-block; transform-origin: 50% 90%; animation: flower-sway 3.2s ease-in-out infinite; }
+@keyframes flower-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .flower-sway { animation: none; } }

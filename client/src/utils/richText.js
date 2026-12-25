@@ -18,6 +18,11 @@ export function isDarkColor(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5
 }
 
+// Bullet / number styles a list can have (stored as data-ls on the <ul> / <ol>; drawn by CSS in index.css)
+export const UL_STYLES = ['disc', 'circle', 'square', 'dash', 'arrow', 'check', 'star', 'diamond']
+export const OL_STYLES = ['decimal', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman']
+const LIST_STYLE_SET = new Set([...UL_STYLES, ...OL_STYLES])
+
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H1', 'H2', 'H3', 'P', 'DIV', 'BR', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'HR', 'MARK', 'SPAN', 'FONT'])
@@ -61,6 +66,10 @@ function cleanNode(node, doc) {
       if (tag === 'SPAN' || tag === 'DIV' || tag === 'P' || tag === 'LI' || tag === 'B' || tag === 'I' || tag === 'U' || tag === 'S' || tag === 'MARK') {
         const s = cleanStyle(child.style)
         if (s) el.setAttribute('style', s)
+      }
+      if (tag === 'UL' || tag === 'OL') {
+        const ls = child.getAttribute('data-ls')
+        if (ls && LIST_STYLE_SET.has(ls)) el.setAttribute('data-ls', ls)
       }
       el.appendChild(inner)
       frag.appendChild(el)

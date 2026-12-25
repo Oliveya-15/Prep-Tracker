@@ -171,7 +171,7 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
             const editing = editingDayId === d._id
 
             return (
-              <div key={d._id} className={`bg-surface border rounded-xl mb-2 overflow-hidden ${open ? 'border-accent' : 'border-line'}`}>
+              <div key={d._id} className={`bg-surface border rounded-xl mb-2 overflow-clip ${open ? 'border-accent' : 'border-line'}`}>
                 <div className="flex items-center gap-3 px-4 py-3 cursor-pointer" onClick={() => setOpenDay(open ? 'none' : d.dayNumber)}>
                   <span className="font-mono text-xs text-muted min-w-[46px]">DAY {d.dayNumber}</span>
                   <span className="font-semibold text-sm flex-1">{d.title}</span>
