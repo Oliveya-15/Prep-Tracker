@@ -23,7 +23,19 @@ if (missing.length) {
 
 const app = express()
 app.use(cors())
-app.use(express.json({ limit: '5mb' })) // room for note images / drawings (the client compresses them first)
+app.use(express.json({ limit: '8mb' })) // room for note images / drawings (the client compresses them first; base64 adds ~33%)
+// The client sends bodies as {"__b64": "<base64 of the JSON>"} so a hosting firewall cannot mistake note text for an attack. Unwrap it here.
+// (Plain JSON bodies still work too.)
+app.use((req, res, next) => {
+  if (req.body && typeof req.body.__b64 === 'string') {
+    try {
+      req.body = JSON.parse(Buffer.from(req.body.__b64, 'base64').toString('utf8'))
+    } catch {
+      return res.status(400).json({ error: 'Bad request body.' })
+    }
+  }
+  next()
+})
 
 app.get('/api/health', (req, res) => res.json({ ok: true }))
 

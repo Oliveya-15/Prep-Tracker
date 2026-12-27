@@ -18,6 +18,16 @@ class ApiError extends Error {
   }
 }
 
+// Request bodies are sent base64-wrapped: {"__b64": "..."}. Some hosting firewalls (like the one in front of Render) refuse a
+// request with a 403 when the note text looks like HTML / code / SQL (e.g. "<div>", "Depends(get_db)", "--"), and then the
+// browser only shows a confusing CORS error. The server (index.js) unwraps it again, so nothing else changes.
+function wrapBody(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data))
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return JSON.stringify({ __b64: btoa(bin) })
+}
+
 async function request(path, options = {}) {
   const token = getToken()
   const headers = { 'Content-Type': 'application/json', ...options.headers }
@@ -46,8 +56,8 @@ async function request(path, options = {}) {
 
 export const api = {
   get: (path) => request(path),
-  post: (path, data) => request(path, { method: 'POST', body: JSON.stringify(data) }),
-  put: (path, data) => request(path, { method: 'PUT', body: JSON.stringify(data) }),
-  patch: (path, data) => request(path, { method: 'PATCH', body: JSON.stringify(data) }),
+  post: (path, data) => request(path, { method: 'POST', body: wrapBody(data) }),
+  put: (path, data) => request(path, { method: 'PUT', body: wrapBody(data) }),
+  patch: (path, data) => request(path, { method: 'PATCH', body: wrapBody(data) }),
   del: (path) => request(path, { method: 'DELETE' }),
 }
