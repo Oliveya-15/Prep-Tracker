@@ -94,7 +94,7 @@ function ListStylePopover({ onPick }) {
       <div className="flex flex-wrap gap-1.5">
         {OL_STYLES.map((k) => <button key={k} type="button" className={`${cell} font-mono text-[12px]`} title={k} aria-label={`Number style ${k}`} onClick={() => onPick(k, true)}>{OL_SAMPLE[k]}</button>)}
       </div>
-      <p className="text-[11px] text-muted mt-2.5 leading-snug">Tip: press <b>Tab</b> inside a list to make a sub-bullet, <b>Shift+Tab</b> to go back out. Sub-bullets change shape on their own.</p>
+      <p className="text-[11px] text-muted mt-2.5 leading-snug">Tip: <b>Tab</b> inside a list makes a sub-bullet (<b>Shift+Tab</b> goes back). Outside a list, Tab just adds spaces.</p>
     </div>
   )
 }
@@ -213,18 +213,38 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
   const toggleBlock = (tag) => run(() => {
     const current = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '')
     exec('formatBlock', current === tag ? 'div' : tag)
+    if (tag === 'blockquote') markQuote()
   })
+
+  // a real quote gets data-q so it is told apart from a plain indent (indents are drawn as simple spacing, quotes get the bar)
+  function markQuote() {
+    let n = window.getSelection()?.anchorNode
+    while (n && n !== editorRef.current) {
+      if (n.nodeType === 1 && n.tagName === 'BLOCKQUOTE') { n.setAttribute('data-q', '1'); return }
+      n = n.parentNode
+    }
+  }
+
+  // Tab / Shift+Tab: sub-bullet inside a list, plain spaces everywhere else (never a quote bar)
+  function indentAction(out) {
+    if (currentList()) { exec(out ? 'outdent' : 'indent'); return }
+    if (!out) { exec('insertText', '\u00a0\u00a0\u00a0\u00a0'); return }
+    const sel = window.getSelection()
+    if (!sel?.isCollapsed || sel.anchorNode?.nodeType !== 3) return
+    const before = sel.anchorNode.nodeValue.slice(0, sel.anchorOffset).match(/[\u00a0 ]{1,4}$/)
+    if (before) { for (let i = 0; i < before[0].length; i++) exec('delete'); return }
+    const after = sel.anchorNode.nodeValue.slice(sel.anchorOffset).match(/^[\u00a0 ]{1,4}/) // caret at the start of an indented line
+    if (after) for (let i = 0; i < after[0].length; i++) exec('forwardDelete')
+  }
 
   // "# " / "## " / "### " -> heading, "- " or "* " -> bullet list, "1. " -> numbered list, "> " -> quote
   function handleKeyDown(e) {
     // Tab inside a list = sub-bullet, Shift+Tab = back out
     if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (currentList()) {
-        e.preventDefault()
-        exec(e.shiftKey ? 'outdent' : 'indent')
-        emit()
-        refreshActive()
-      }
+      e.preventDefault()
+      indentAction(e.shiftKey)
+      emit()
+      refreshActive()
       return
     }
     if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return
@@ -317,8 +337,8 @@ export default function RichTextBlock({ text, placeholder, autoFocus, onChange, 
             <Tool icon={ListTree} label="Bullet and number styles" on={popup === 'liststyle'} onClick={() => setPopup(popup === 'liststyle' ? null : 'liststyle')} />
             {popup === 'liststyle' && <ListStylePopover onPick={applyListStyle} />}
           </div>
-          <Tool icon={IndentIncrease} label="Sub-bullet  (Tab)" onClick={() => run(() => exec('indent'))} />
-          <Tool icon={IndentDecrease} label="Back out one level  (Shift+Tab)" onClick={() => run(() => exec('outdent'))} />
+          <Tool icon={IndentIncrease} label="Indent  (Tab)" onClick={() => run(() => indentAction(false))} />
+          <Tool icon={IndentDecrease} label="Un-indent  (Shift+Tab)" onClick={() => run(() => indentAction(true))} />
           <Tool icon={Quote} label="Quote  (> then space)" on={active.quote} onClick={() => toggleBlock('blockquote')} />
           <Tool icon={Minus} label="Divider line" onClick={() => run(() => exec('insertHorizontalRule'))} />
           <Sep />

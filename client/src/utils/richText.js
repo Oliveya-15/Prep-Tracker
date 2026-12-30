@@ -67,6 +67,7 @@ function cleanNode(node, doc) {
         const s = cleanStyle(child.style)
         if (s) el.setAttribute('style', s)
       }
+      if (tag === 'BLOCKQUOTE' && child.getAttribute('data-q') === '1') el.setAttribute('data-q', '1') // a real quote (made with the quote button)
       if (tag === 'UL' || tag === 'OL') {
         const ls = child.getAttribute('data-ls')
         if (ls && LIST_STYLE_SET.has(ls)) el.setAttribute('data-ls', ls)
