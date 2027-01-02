@@ -8,7 +8,8 @@ import mongoose from 'mongoose'
 
 // Puts the DSA Month 2 plan (28 days) into your database.
 //  - Day not there yet  -> it is created.
-//  - Day already there  -> its title / key ideas / tasks are REPLACED with this plan (so old or empty Month 2 days get fixed).
+//  - Day 1-4 already there -> left exactly as they are (you already followed them).
+//  - Day 5-28 already there -> title / key ideas / tasks are REPLACED with the gentler plan.
 // It never touches Month 1, Aptitude, your notes or your ticks. (Ticks are stored by task position, so if you had already
 // ticked tasks on a Month 2 day, re-check that day after running this.) Safe to run more than once.
 async function run() {
@@ -18,13 +19,19 @@ async function run() {
   }
   await connectDB(process.env.MONGO_URI)
 
-  const ops = dsaDaysM2.map((d) => ({
-    updateOne: {
-      filter: { trackerType: 'dsa', month: 2, dayNumber: d.n },
-      update: { $set: { week: d.week, title: d.title, concept: d.concept, tasks: d.tasks } },
-      upsert: true,
-    },
-  }))
+  // Days 1-4 are the ones you already followed: they are only created if missing, NEVER overwritten.
+  // Days 5-28 (the gentler mix) are created or replaced.
+  const KEEP_UP_TO = 4
+  const ops = dsaDaysM2.map((d) => {
+    const fields = { week: d.week, title: d.title, concept: d.concept, tasks: d.tasks }
+    return {
+      updateOne: {
+        filter: { trackerType: 'dsa', month: 2, dayNumber: d.n },
+        update: d.n <= KEEP_UP_TO ? { $setOnInsert: fields } : { $set: fields },
+        upsert: true,
+      },
+    }
+  })
   const res = await TrackerDay.bulkWrite(ops)
   console.log(`[seed:month2] Month 2 ready: ${res.upsertedCount} days created, ${res.modifiedCount} days updated.`)
   const total = await TrackerDay.countDocuments({ trackerType: 'dsa', month: 2 })

@@ -114,6 +114,15 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
 
       {methodBox}
 
+      {trackerType === 'dsa' && selectedMonth === 2 && (
+        <div className="mb-6 rounded-xl border border-accent/30 bg-accent-soft p-4 text-[13.5px] leading-relaxed">
+          <div className="font-semibold mb-1">🌱 Month 2 — gentler mix</div>
+          Days 1–4 are the original plan, and they stay exactly as you did them. From <strong>Day 5</strong> Month 2 switches to a
+          gentler mix: Month 1's rhythm, interview-style classics, and new topics (stack, matrix, linked list) in small steps, with each
+          problem's idea written in plain English. The goal is to stay consistent, not to be overwhelmed. Your streak and progress carry on.
+        </div>
+      )}
+
       <div className="card mb-6">
         <div className="flex flex-wrap gap-6 items-end justify-between mb-4">
           <div>
@@ -171,7 +180,15 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
             const editing = editingDayId === d._id
 
             return (
-              <div key={d._id} className={`bg-surface border rounded-xl mb-2 overflow-clip ${open ? 'border-accent' : 'border-line'}`}>
+              <div key={d._id}>
+              {trackerType === 'dsa' && selectedMonth === 2 && d.dayNumber === 5 && (
+                <div className="flex items-center gap-2 my-3 text-[12px] font-mono text-accent">
+                  <span className="flex-1 h-px bg-accent/30" />
+                  <span>↓ Gentler mix starts here (Day 5)</span>
+                  <span className="flex-1 h-px bg-accent/30" />
+                </div>
+              )}
+              <div className={`bg-surface border rounded-xl mb-2 overflow-clip ${open ? 'border-accent' : 'border-line'}`}>
                 <div className="flex items-center gap-3 px-4 py-3 cursor-pointer" onClick={() => setOpenDay(open ? 'none' : d.dayNumber)}>
                   <span className="font-mono text-xs text-muted min-w-[46px]">DAY {d.dayNumber}</span>
                   <span className="font-semibold text-sm flex-1">{d.title}</span>
@@ -259,6 +276,7 @@ export default function TrackerPage({ trackerType, title, subtitle, showPushTask
                     )}
                   </div>
                 )}
+              </div>
               </div>
             )
           })}

@@ -1,20 +1,19 @@
-// MONTH 2 — DSA (28 days, 4 weeks). Taken day by day from the "DSA Month 2" PDF:
-// Stacks & Queues -> Linked Lists -> Trees & BST -> Matrix, Basic DP & Consolidation.
-// 44 LeetCode problems (34 Easy, 10 Medium). Used by seedMonthTwo.js (`npm run seed:month2`).
-// After seeding it lives in MongoDB, and you can still edit / add / delete days inside the app.
-
+// MONTH 2 — DSA, "A Gentler Mix" (28 days, 4 weeks, 37 LeetCode problems: 35 Easy, 2 Medium).
+// Days 1-4 are the ORIGINAL plan (kept exactly as they were, so nobody's first four days change).
+// Days 5-28 are the gentler mix from "DSA Month 2: A Gentler Mix": Month 1's rhythm + new topics in small steps.
+// Used by seedMonthTwo.js (`npm run seed:month2`). After seeding it lives in MongoDB; you can still edit days inside the app.
 export const dsaWeeksM2 = {
-  1: 'Stacks & Queues',
-  2: 'Linked Lists',
-  3: 'Trees & Binary Search Trees',
-  4: 'Matrix, Basic DP & Consolidation',
+  1: 'Warm-Up Classics + Your First Stack',
+  2: 'Search, Sort, Two Pointers + Your First Matrix',
+  3: 'Linked Lists (Gently) + Interview Classics',
+  4: 'Recursion, Patterns & Interview Favorites',
 }
 
 const lc = (text, slug, tag) => ({ type: 'link', text, url: `https://leetcode.com/problems/${slug}/`, tag })
 const custom = (text) => ({ type: 'custom', text })
 
 export const dsaDaysM2 = [
-  // ------------------------------------------------------------ WEEK 1 — STACKS & QUEUES
+  // ------------------------------------------------------------ DAYS 1-4 (original plan, kept as they were)
   { n: 1, week: 1, title: 'Stack Basics', concept: [
     'A stack is last-in, first-out (LIFO): the most recent thing you added is the first thing you remove. Think of a pile of plates.',
     "You don't need a special class. A plain list/array where you only add and remove at the end is a stack (Python list, Java ArrayDeque, C++ std::stack).",
@@ -47,185 +46,196 @@ export const dsaDaysM2 = [
     lc('Number of Recent Calls', 'number-of-recent-calls', 'Easy'),
     lc('Number of Students Unable to Eat Lunch', 'number-of-students-unable-to-eat-lunch', 'Easy'),
   ]},
-  { n: 5, week: 1, title: 'Stacks vs Queues', concept: [
-    'Two stacks can behave like a queue: one receives new items, the other hands them out, and moving items between them reverses the order back to the correct one.',
-    "These two problems test whether you really understand LIFO vs FIFO. They're a favorite 'explain your thinking' interview question.",
+
+  // ------------------------------------------------------------ DAYS 5-7 (gentler mix starts here)
+  { n: 5, week: 1, title: "Frequency Counting (Hashing)", concept: [
+    "Plan update: Days 1-4 above were the first plan. From today Month 2 switches to a gentler mix: Month 1's rhythm, interview-style classics, and new topics in small steps. Nothing you did is lost; your streak continues.",
+    "A hashmap/dictionary stores 'thing -> how many times I have seen it'. Walk the array once and update the counts. This one habit solves a huge number of easy problems.",
+    "Idea for Single Number: count every number. The one whose count is 1 is the answer. (There is a shorter trick with XOR. Only look at it after the counting version works.)",
+    "Idea for Number of Good Pairs: first solve it with two loops that compare every pair. Then try the counting version: when you see a number that has already appeared c times, it forms c new good pairs.",
   ], tasks: [
-    lc('Implement Queue using Stacks', 'implement-queue-using-stacks', 'Easy'),
-    lc('Implement Stack using Queues', 'implement-stack-using-queues', 'Easy'),
+    { type: 'link', text: "Single Number", url: "https://leetcode.com/problems/single-number/", tag: "Easy" },
+    { type: 'link', text: "Number of Good Pairs", url: "https://leetcode.com/problems/number-of-good-pairs/", tag: "Easy" },
   ]},
-  { n: 6, week: 1, title: 'Stretch Day: Monotonic Stack', concept: [
-    "A 'next greater element' question can be solved in one pass with a stack that keeps its values in order. Each element is pushed once and popped once, so it's O(n).",
-    'Start with the brute force (two loops), then ask: which comparisons am I repeating? The stack removes exactly those.',
-    'Daily Temperatures is Medium on purpose. Give it the full 25-30 minute struggle before any hint. Partial progress counts.',
+  { n: 6, week: 1, title: "Arrays: Classics", concept: [
+    "Idea for Plus One: start from the last digit. If it is less than 9, add 1 and you are done. If it is 9, it becomes 0 and the 'carry' moves one place left. If every digit was 9, you need a new leading 1 (999 becomes 1000).",
+    "Idea for Missing Number: the numbers should be 0 to n. Add up 0..n with the formula n*(n+1)/2, subtract the sum of the array, and what is left is the missing number.",
   ], tasks: [
-    lc('Next Greater Element I', 'next-greater-element-i', 'Easy'),
-    lc('Daily Temperatures', 'daily-temperatures', 'Medium'),
+    { type: 'link', text: "Plus One", url: "https://leetcode.com/problems/plus-one/", tag: "Easy" },
+    { type: 'link', text: "Missing Number", url: "https://leetcode.com/problems/missing-number/", tag: "Easy" },
   ]},
-  { n: 7, week: 1, title: 'Week 1 Review + Mock', concept: [
-    'Re-solving a problem days later, cold, with no notes, is the real test of whether you learned it or just followed along.',
-    'Every stack/queue problem reduces to one question: what do I need to remember, and in what order will I need it back?',
+  { n: 7, week: 1, title: "Week 1 Review + Mock", concept: [
+    "Re-doing a problem cold, with no notes, is the real check of whether you learned it or just followed along. Pick the ones you needed help with.",
+    "If you needed a solution for something this week, that is normal. It just means it goes on today's redo list.",
   ], tasks: [
-    custom('Re-solve Min Stack and Backspace String Compare from scratch, no notes.'),
-    lc('Timed attempt (25 min): Evaluate Reverse Polish Notation', 'evaluate-reverse-polish-notation', 'Medium'),
-    custom('Write 3 lines of reflection: which stack/queue idea clicked, which still feels shaky.'),
+    { type: 'custom', text: "Re-solve, from scratch with no notes, the two problems from this week that you needed the most help with." },
+    { type: 'custom', text: "Write 3 lines: what made sense this week, and what still feels confusing." },
   ]},
 
-  // ------------------------------------------------------------ WEEK 2 — LINKED LISTS
-  { n: 8, week: 2, title: 'Linked List Basics', concept: [
-    'A linked list is a chain of nodes; each node stores a value and a pointer (reference) to the next node. You only hold the head, and everything else is reached by following next.',
-    "Unlike an array there's no index jumping: to reach the 5th node you walk 4 steps. In exchange, inserting or deleting at a known node is cheap.",
-    'Most linked-list bugs are null bugs. Before writing node.next.value, ask: can node.next be null here?',
+  // ------------------------------------------------------------ WEEK 2
+  { n: 8, week: 2, title: "Binary Search Again", concept: [
+    "Binary search is not only for finding a value in an array. It works any time the answers go 'no, no, no, yes, yes, yes' and you want the first 'yes'.",
+    "Idea for First Bad Version: versions 1..n, and everything from some version onward is bad. Check the middle. If it is bad, the first bad version is at mid or to its left; if it is good, it is to the right. Shrink the range until low meets high.",
+    "Idea for Sqrt(x): the answer is a number between 0 and x. Check mid*mid against x. Too big: search the left half. Small enough: remember mid and search the right half for something bigger.",
   ], tasks: [
-    custom('Build a singly linked list yourself: insertAtHead, insertAtTail, deleteByValue, search, length, and a display that prints 1 -> 2 -> 3.'),
-    lc("Delete Node in a Linked List (you're given only the node to delete, so think about what you can copy instead)", 'delete-node-in-a-linked-list', 'Easy'),
+    { type: 'link', text: "First Bad Version", url: "https://leetcode.com/problems/first-bad-version/", tag: "Easy" },
+    { type: 'link', text: "Sqrt(x)", url: "https://leetcode.com/problems/sqrtx/", tag: "Easy" },
   ]},
-  { n: 9, week: 2, title: 'Reversing a Linked List', concept: [
-    'Reversing means flipping every next pointer. Use three pointers (prev, curr, next) and move them forward together. Draw boxes and arrows on paper before coding.',
-    'Save curr.next before you overwrite it, otherwise you lose the rest of the list.',
+  { n: 9, week: 2, title: "Sorting: Your Own + Built-In", concept: [
+    "Insertion sort idea: keep the left part of the array sorted. Take the next item and slide it left past every bigger item until it fits, like sorting playing cards in your hand.",
+    "In real questions you just call the language's built-in sort. Knowing how one sort works by hand is what interviewers ask about.",
+    "Idea for Height Checker: make a sorted copy of the array, then count the positions where the original and the sorted copy are different.",
   ], tasks: [
-    lc('Reverse Linked List', 'reverse-linked-list', 'Easy'),
-    custom('Solve Reverse Linked List a second time using recursion (no loop).'),
-    lc('Remove Duplicates from Sorted List', 'remove-duplicates-from-sorted-list', 'Easy'),
+    { type: 'custom', text: "Implement insertion sort yourself. Trace it on paper for [5, 2, 4, 1] first." },
+    { type: 'link', text: "Height Checker", url: "https://leetcode.com/problems/height-checker/", tag: "Easy" },
   ]},
-  { n: 10, week: 2, title: 'Fast & Slow Pointers', concept: [
-    'Move one pointer 1 step and another 2 steps at a time. When the fast one reaches the end, the slow one is at the middle.',
-    "In a list with a cycle, the fast pointer eventually laps the slow one. If they ever meet, there's a cycle. This is Floyd's cycle detection.",
+  { n: 10, week: 2, title: "NEW: Matrix Basics (2D Arrays)", concept: [
+    "A matrix (grid) is an array of arrays. grid[row][col]: the first index picks the row, the second picks the column. Say 'row, column' out loud so you don't swap them.",
+    "To visit every cell you need two loops: the outer loop goes through the rows, the inner loop goes through the columns.",
+    "Idea for Richest Customer Wealth: each row is one customer. Add up each row and keep the biggest sum.",
+    "Idea for Matrix Diagonal Sum: the main diagonal cells are grid[i][i] and the other diagonal cells are grid[i][n-1-i]. In an odd-sized grid the middle cell is on both diagonals, so do not count it twice.",
   ], tasks: [
-    lc('Middle of the Linked List', 'middle-of-the-linked-list', 'Easy'),
-    lc('Linked List Cycle', 'linked-list-cycle', 'Easy'),
+    { type: 'link', text: "Richest Customer Wealth", url: "https://leetcode.com/problems/richest-customer-wealth/", tag: "Easy" },
+    { type: 'link', text: "Matrix Diagonal Sum", url: "https://leetcode.com/problems/matrix-diagonal-sum/", tag: "Easy" },
   ]},
-  { n: 11, week: 2, title: 'Dummy Node: Merging & Deleting', concept: [
-    "A dummy node placed before the head removes the special case of 'what if I need to change the head?'. Build or edit the list after it, then return dummy.next.",
-    'Merging two sorted lists is the merge step of merge sort: compare the two front nodes, attach the smaller one, advance that list.',
+  { n: 11, week: 2, title: "Two Pointers", concept: [
+    "Two pointers means two indexes moving through the data, usually one from each end. You used this in Month 1 for Valid Palindrome and Reverse String.",
+    "Idea for Squares of a Sorted Array: easy version first: square every number, then sort. That works fine. (Faster version for later: the biggest squares are at the two ends, so fill the answer from the back using two pointers.)",
+    "Idea for Sort Array By Parity: evens go first. Easy version: build a new list with the evens, then the odds. Two-pointer version: swap an odd number on the left with an even number on the right.",
   ], tasks: [
-    lc('Merge Two Sorted Lists', 'merge-two-sorted-lists', 'Easy'),
-    lc('Remove Linked List Elements', 'remove-linked-list-elements', 'Easy'),
+    { type: 'link', text: "Squares of a Sorted Array", url: "https://leetcode.com/problems/squares-of-a-sorted-array/", tag: "Easy" },
+    { type: 'link', text: "Sort Array By Parity", url: "https://leetcode.com/problems/sort-array-by-parity/", tag: "Easy" },
   ]},
-  { n: 12, week: 2, title: 'Combining Techniques', concept: [
-    'Palindrome Linked List combines two things you already did: find the middle (fast/slow) and reverse the second half. Plan it in plain English before coding.',
-    "For Intersection of Two Linked Lists, first do the simple version (store one list's nodes in a set). Then look for a version that uses no extra memory.",
+  { n: 12, week: 2, title: "Strings + Sets", concept: [
+    "Idea for Ransom Note: can you build the note from the magazine's letters, using each letter once? Count the letters in the magazine, then 'spend' one for each letter in the note. If any count would go below zero, the answer is false.",
+    "Idea for Pangram: the sentence must contain every letter a to z at least once. Put the letters into a set and check that the set's size is 26.",
   ], tasks: [
-    lc('Palindrome Linked List', 'palindrome-linked-list', 'Easy'),
-    lc('Intersection of Two Linked Lists', 'intersection-of-two-linked-lists', 'Easy'),
+    { type: 'link', text: "Ransom Note", url: "https://leetcode.com/problems/ransom-note/", tag: "Easy" },
+    { type: 'link', text: "Check if the Sentence Is Pangram", url: "https://leetcode.com/problems/check-if-the-sentence-is-pangram/", tag: "Easy" },
   ]},
-  { n: 13, week: 2, title: 'Stretch Day: Remove Nth From End', concept: [
-    'Use two pointers n steps apart. When the front one reaches the end, the back one is exactly at the node before the one to remove.',
-    'Use a dummy node so removing the head needs no special case. This is Medium on purpose, so give it the full struggle first.',
+  { n: 13, week: 2, title: "Matrix II", concept: [
+    "Idea for Transpose Matrix: the cell at row i, column j moves to row j, column i. If the grid is not square, the new grid has its number of rows and columns swapped.",
+    "Idea for Flipping an Image: two steps for each row: reverse the row, then flip every value (0 becomes 1, 1 becomes 0). Do both steps for every row.",
   ], tasks: [
-    lc('Remove Nth Node From End of List', 'remove-nth-node-from-end-of-list', 'Medium'),
+    { type: 'link', text: "Transpose Matrix", url: "https://leetcode.com/problems/transpose-matrix/", tag: "Easy" },
+    { type: 'link', text: "Flipping an Image", url: "https://leetcode.com/problems/flipping-an-image/", tag: "Easy" },
   ]},
-  { n: 14, week: 2, title: 'Week 2 Review + Timed Mock', concept: [
-    'Linked-list questions are mostly pointer bookkeeping. If a solution feels confusing, redraw the boxes and arrows after every line.',
+  { n: 14, week: 2, title: "Week 2 Review + Mock", concept: [
+    "Give the cold redo a 20-minute timer today, like a real test. A partial answer is fine; practising under a clock is the point.",
   ], tasks: [
-    custom('Redo Reverse Linked List and Merge Two Sorted Lists from scratch, no notes.'),
-    lc('Timed attempt (30 min): Add Two Numbers', 'add-two-numbers', 'Medium'),
-    custom('Write 3 lines of reflection: which pointer trick clicked, which still feels shaky.'),
-  ]},
-
-  // ------------------------------------------------------------ WEEK 3 — TREES & BST
-  { n: 15, week: 3, title: 'Tree Basics', concept: [
-    'A binary tree node has a value, a left child and a right child (either can be null). The top node is the root; nodes with no children are leaves.',
-    "Almost every tree solution is recursion with one pattern: the answer for a node = combine the answers for its left and right subtrees. The base case is almost always 'the node is null'.",
-    'Draw a small tree first and work the answer by hand. Never start by coding a tree problem.',
-  ], tasks: [
-    custom('On paper, draw a binary tree with 7 nodes and write its preorder, inorder, postorder and level-order sequences by hand.'),
-    lc('Maximum Depth of Binary Tree', 'maximum-depth-of-binary-tree', 'Easy'),
-    lc('Invert Binary Tree', 'invert-binary-tree', 'Easy'),
-  ]},
-  { n: 16, week: 3, title: 'DFS Traversals I', concept: [
-    'DFS goes deep before wide. The three orders differ only in when you visit the node: preorder = node, left, right; inorder = left, node, right; postorder = left, right, node.',
-    'Recursion uses the call stack for you. An iterative version uses an explicit stack, the same idea from Week 1.',
-  ], tasks: [
-    lc('Binary Tree Inorder Traversal', 'binary-tree-inorder-traversal', 'Easy'),
-    lc('Binary Tree Preorder Traversal', 'binary-tree-preorder-traversal', 'Easy'),
-    custom('Redo inorder traversal iteratively using your own stack (no recursion).'),
-  ]},
-  { n: 17, week: 3, title: 'DFS Traversals II + Comparing Trees', concept: [
-    "Postorder visits children first, so it's the natural fit when a node's answer depends on its children's answers.",
-    'To compare two trees, compare the roots, then recursively compare left with left and right with right.',
-  ], tasks: [
-    lc('Binary Tree Postorder Traversal', 'binary-tree-postorder-traversal', 'Easy'),
-    lc('Same Tree', 'same-tree', 'Easy'),
-  ]},
-  { n: 18, week: 3, title: 'BFS: Level Order', concept: [
-    'BFS visits a tree level by level using a queue (Week 1 again). Push the root, then repeatedly remove a node and push its children.',
-    "To separate levels, note the queue's size at the start of each round and process exactly that many nodes.",
-  ], tasks: [
-    lc('Binary Tree Level Order Traversal', 'binary-tree-level-order-traversal', 'Medium'),
-    lc('Average of Levels in Binary Tree', 'average-of-levels-in-binary-tree', 'Easy'),
-  ]},
-  { n: 19, week: 3, title: 'Tree Properties', concept: [
-    'Symmetric means the left subtree is a mirror of the right: compare left.left with right.right, and left.right with right.left.',
-    'For root-to-leaf path problems, pass the remaining target down the recursion and check it when you reach a leaf.',
-  ], tasks: [
-    lc('Symmetric Tree', 'symmetric-tree', 'Easy'),
-    lc('Path Sum', 'path-sum', 'Easy'),
-  ]},
-  { n: 20, week: 3, title: 'Binary Search Trees', concept: [
-    'In a BST every value in the left subtree is smaller than the node and every value in the right subtree is larger. So searching a BST is binary search on a tree.',
-    'The inorder traversal of a BST comes out sorted. That one fact solves many BST questions.',
-  ], tasks: [
-    lc('Search in a Binary Search Tree', 'search-in-a-binary-search-tree', 'Easy'),
-    lc('Insert into a Binary Search Tree', 'insert-into-a-binary-search-tree', 'Medium'),
-  ]},
-  { n: 21, week: 3, title: 'Week 3 Review + Timed Mock', concept: [
-    'Validate BST is a classic trap: checking a node only against its direct children is not enough. Give it the full 25-30 minutes before looking for the idea of passing an allowed min/max range down the tree.',
-  ], tasks: [
-    custom('Redo Maximum Depth of Binary Tree and Level Order Traversal from scratch, no notes.'),
-    lc('Timed attempt (30 min): Validate Binary Search Tree', 'validate-binary-search-tree', 'Medium'),
-    custom('Write 3 lines of reflection: which tree idea clicked, which still feels shaky.'),
+    { type: 'custom', text: "Re-solve one Month 1 problem and one problem from this week that you needed help with, from scratch, no notes." },
+    { type: 'custom', text: "Write 3 lines: what made sense this week, and what still feels confusing." },
   ]},
 
-  // ------------------------------------------------------------ WEEK 4 — MATRIX, BASIC DP & CONSOLIDATION
-  { n: 22, week: 4, title: 'Matrix Basics (2D Arrays)', concept: [
-    "A matrix is an array of arrays: grid[row][col]. The outer loop usually walks rows and the inner loop walks columns. Say 'row, column' out loud so you don't swap them.",
-    'Not every grid is square. Use rows = len(grid) and cols = len(grid[0]) instead of assuming they are equal.',
-    'Diagonals: the main diagonal is grid[i][i] and the anti-diagonal is grid[i][n-1-i]. On odd-sized squares the centre cell is on both.',
+  // ------------------------------------------------------------ WEEK 3
+  { n: 15, week: 3, title: "NEW: Linked List Basics", concept: [
+    "A linked list is a chain of small boxes. Each box (a node) holds a value and an arrow pointing to the next box. You only keep the first box (the head); to reach any other box you follow the arrows.",
+    "An array lets you jump straight to index 5. A linked list makes you walk 5 steps. In return, adding or removing in the middle does not need to shift everything.",
+    "The number one linked-list bug: using node.next when node is empty (null/None). Before you write node.next, ask 'could node be null here?'.",
+    "Idea for Convert Binary Number in a Linked List to Integer: walk the list once. For each node do: result = result * 2 + node.value. That builds the binary number one bit at a time.",
   ], tasks: [
-    lc('Richest Customer Wealth', 'richest-customer-wealth', 'Easy'),
-    lc('Matrix Diagonal Sum', 'matrix-diagonal-sum', 'Easy'),
+    { type: 'custom', text: "Build a tiny linked list yourself: a Node with a value and a next pointer, connect three nodes (1 -> 2 -> 3), then print them by walking from the head." },
+    { type: 'link', text: "Convert Binary Number in a Linked List to Integer", url: "https://leetcode.com/problems/convert-binary-number-in-a-linked-list-to-integer/", tag: "Easy" },
   ]},
-  { n: 23, week: 4, title: 'Matrix: Transpose & Spiral', concept: [
-    'Transpose swaps rows and columns: the element at [i][j] goes to [j][i]. For a non-square matrix the new matrix has swapped dimensions.',
-    'Spiral traversal: keep four boundaries (top, bottom, left, right), walk one side, then shrink that boundary. Medium, but it is pure bookkeeping with no clever formula.',
+  { n: 16, week: 3, title: "Linked Lists II", concept: [
+    "Idea for Middle of the Linked List: simplest way: walk once to count the nodes, then walk again to the node at position count // 2. (Faster way for later: one pointer moves 1 step while another moves 2. When the fast one finishes, the slow one is in the middle.)",
+    "Idea for Remove Duplicates from Sorted List: duplicates sit next to each other because the list is sorted. At each node, while the next node has the same value, skip it: node.next = node.next.next.",
   ], tasks: [
-    lc('Transpose Matrix', 'transpose-matrix', 'Easy'),
-    lc('Spiral Matrix', 'spiral-matrix', 'Medium'),
+    { type: 'link', text: "Middle of the Linked List", url: "https://leetcode.com/problems/middle-of-the-linked-list/", tag: "Easy" },
+    { type: 'link', text: "Remove Duplicates from Sorted List", url: "https://leetcode.com/problems/remove-duplicates-from-sorted-list/", tag: "Easy" },
   ]},
-  { n: 24, week: 4, title: 'Intro to Dynamic Programming', concept: [
-    "If a recursive solution recomputes the same sub-answer many times (like Fibonacci), store each answer the first time you compute it. That's memoization, the core idea of dynamic programming.",
-    'Bottom-up DP does the same with a loop: fill in answers for small inputs first and build up to the one you need. Climbing Stairs from Month 1 was already a DP problem.',
+  { n: 17, week: 3, title: "Reverse a Linked List", concept: [
+    "This is the most-asked linked-list question, so it gets a whole day. Go slowly and use paper.",
+    "Idea: walk the list while keeping three names: prev (starts empty), curr (starts at the head) and next. At each step: save curr.next as next, point curr.next back at prev, then move prev and curr one step forward. When curr runs out, prev is the new head.",
+    "If the pointer moves feel confusing, that is completely normal. Trace it on paper with 3 nodes until each step makes sense, then code it.",
   ], tasks: [
-    custom('Write fibonacci(n) with plain recursion and again with memoization. Time both for n = 40 and note the difference.'),
-    lc('N-th Tribonacci Number', 'n-th-tribonacci-number', 'Easy'),
-    lc('Min Cost Climbing Stairs', 'min-cost-climbing-stairs', 'Easy'),
+    { type: 'custom', text: "On paper, draw 1 -> 2 -> 3 and redraw the list after every step of the reverse, using the names prev, curr and next." },
+    { type: 'link', text: "Reverse Linked List", url: "https://leetcode.com/problems/reverse-linked-list/", tag: "Easy" },
   ]},
-  { n: 25, week: 4, title: 'Arrays with DP Thinking', concept: [
-    "Best Time to Buy and Sell Stock: walk the array once, remember the lowest price so far, and at each day ask 'what if I sold today?'.",
-    "Maximum Subarray (Kadane's algorithm): at each element choose to extend the current subarray or start fresh here, and keep a running best. This pattern is asked very often.",
+  { n: 18, week: 3, title: "Interview Classics", concept: [
+    "Idea for Roman to Integer: read left to right and add each symbol's value. One exception: if a symbol is smaller than the one right after it (like I before V), subtract it instead of adding it. Keep a small map of symbol -> value.",
+    "Idea for Is Subsequence: walk through the long string with one pointer. Keep a second pointer on the short string; each time the characters match, move the second pointer forward. If it reaches the end, the answer is true.",
   ], tasks: [
-    lc('Best Time to Buy and Sell Stock', 'best-time-to-buy-and-sell-stock', 'Easy'),
-    lc('Maximum Subarray', 'maximum-subarray', 'Medium'),
+    { type: 'link', text: "Roman to Integer", url: "https://leetcode.com/problems/roman-to-integer/", tag: "Easy" },
+    { type: 'link', text: "Is Subsequence", url: "https://leetcode.com/problems/is-subsequence/", tag: "Easy" },
   ]},
-  { n: 26, week: 4, title: 'Service-Company Classics (No LeetCode Today)', concept: [
-    'These short programs show up again and again in first-round coding tests. Write each one from scratch in under 10 minutes, then test with edge cases (0, 1, negative numbers, empty input).',
+  { n: 19, week: 3, title: "Stack Again", concept: [
+    "Both problems say 'the latest thing cancels the previous one'. That is the signal to use a stack.",
+    "Idea for Remove All Adjacent Duplicates: for each character, if it equals the top of the stack, pop it (they cancel out). Otherwise push it. At the end, the stack is your answer.",
+    "Idea for Backspace String Compare: build each string with a stack. A normal letter is pushed; a # pops (if the stack is not empty). Compare the two final stacks.",
   ], tasks: [
-    custom('Print all Armstrong numbers between 1 and 1000.'),
-    custom('Find the second largest element of an array in a single pass (no sorting).'),
-    custom('Print all prime numbers up to N using the Sieve of Eratosthenes.'),
-    custom('Count the frequency of each character in a string and print the counts.'),
+    { type: 'link', text: "Remove All Adjacent Duplicates In String", url: "https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/", tag: "Easy" },
+    { type: 'link', text: "Backspace String Compare", url: "https://leetcode.com/problems/backspace-string-compare/", tag: "Easy" },
   ]},
-  { n: 27, week: 4, title: 'Full Timed Mock', concept: [
-    'Simulate the real thing: one sitting, a timer, no hints, no switching problems halfway. Partial credit on passed test cases still counts, so a working brute force beats a blank screen.',
+  { n: 20, week: 3, title: "Stretch Day: Rotate Array (Medium)", concept: [
+    "This one is Medium on purpose, and it is fine if you only get a slower version. A working slower version counts. Tick it off.",
+    "Easy version (try this first): make a new array of the same size. The element at index i belongs at index (i + k) % n in the new array. Then copy the new array back.",
+    "Tip: if k is bigger than the array length, start with k = k % n.",
+    "Challenge version (only if you want it): reverse the whole array, then reverse the first k items, then reverse the rest.",
   ], tasks: [
-    custom('Pick 2 coding questions you have not seen from the TCS NQT sheet and solve them in one sitting: 45-minute timer, no hints.'),
-    custom('Write 3 lines: where did your time go (understanding the problem, planning, or coding)?'),
+    { type: 'link', text: "Rotate Array", url: "https://leetcode.com/problems/rotate-array/", tag: "Medium" },
   ]},
-  { n: 28, week: 4, title: 'Month 2 Wrap-Up', concept: [
-    'You now have the core data-structure basics these interviews test: arrays, strings, hashing, stacks, queues, linked lists, trees, matrices and basic DP. Month 3 is about mixing them under a clock, not learning new ones.',
+  { n: 21, week: 3, title: "Week 3 Review + Mock", concept: [
+    "Reverse Linked List is the one worth knowing cold. If you can redo it with no notes, you are in good shape.",
   ], tasks: [
-    { type: 'link', text: "Attempt the HackerRank 'Problem Solving (Intermediate)' certification (free, timed: treat it as a real mock).", url: 'https://www.hackerrank.com/skills-verification/problem_solving_intermediate', tag: 'Certification' },
-    custom('Write a short Month 2 summary in your repo README: topics covered, and the 3 problems that still feel shaky.'),
+    { type: 'custom', text: "Re-solve Reverse Linked List and one other problem from this week that you needed help with, from scratch, no notes." },
+    { type: 'custom', text: "Write 3 lines: what made sense this week, and what still feels confusing." },
+  ]},
+
+  // ------------------------------------------------------------ WEEK 4
+  { n: 22, week: 4, title: "Recursion Warm-Up", concept: [
+    "Recursion: a function that calls itself on a smaller version of the problem. It needs a base case (when to stop) and a recursive step. You met it with Fibonacci and Climbing Stairs in Month 1.",
+    "Idea for Power of Two: base cases: n <= 0 is false, n == 1 is true. Otherwise n must be even, and then you ask the same question about n / 2.",
+    "Idea for N-th Tribonacci Number: exactly like Fibonacci, but each number is the sum of the previous THREE. Starting values: T0 = 0, T1 = 1, T2 = 1. A loop with three variables is fast; plain recursion works for small n.",
+  ], tasks: [
+    { type: 'link', text: "Power of Two", url: "https://leetcode.com/problems/power-of-two/", tag: "Easy" },
+    { type: 'link', text: "N-th Tribonacci Number", url: "https://leetcode.com/problems/n-th-tribonacci-number/", tag: "Easy" },
+  ]},
+  { n: 23, week: 4, title: "Pattern Printing II (No LeetCode Today)", concept: [
+    "Same method as Month 1: for each row, work out (a) how many spaces and (b) how many stars, as a formula of the row number. Write the numbers for 5 rows on paper first, then code.",
+    "Hollow shapes: print the star only on the border (first and last row, first and last column) and spaces inside.",
+  ], tasks: [
+    { type: 'custom', text: "Print an inverted right-angle triangle of stars for N rows." },
+    { type: 'custom', text: "Print a hollow square of stars (N x N)." },
+    { type: 'custom', text: "Print Floyd's triangle: 1 / 2 3 / 4 5 6 / 7 8 9 10 ..." },
+    { type: 'custom', text: "Print a diamond of stars (a pyramid followed by an inverted pyramid)." },
+  ]},
+  { n: 24, week: 4, title: "Pascal's Triangle", concept: [
+    "Pascal's Triangle: each row starts and ends with 1, and every middle number is the sum of the two numbers above it in the previous row.",
+    "Idea: build the rows one by one. For each new row, start with a list of 1s, then for each middle position j set row[j] = previous[j-1] + previous[j].",
+    "This also appears as a pattern-printing question in company tests.",
+  ], tasks: [
+    { type: 'link', text: "Pascal's Triangle", url: "https://leetcode.com/problems/pascals-triangle/", tag: "Easy" },
+    { type: 'custom', text: "Print Pascal's triangle for n = 5 as a centered pyramid." },
+  ]},
+  { n: 25, week: 4, title: "Service-Company Classics (No LeetCode Today)", concept: [
+    "These short programs keep appearing in first-round tests. Write each one from scratch, then test edge cases (0, 1, negative numbers).",
+    "Armstrong number: equals the sum of its digits each raised to the power of the number of digits (153 = 1^3 + 5^3 + 3^3). Use the n % 10 and n // 10 digit tools from Day 3.",
+    "Perfect number: equals the sum of its proper divisors (6 = 1 + 2 + 3).",
+  ], tasks: [
+    { type: 'custom', text: "Check whether a number is an Armstrong number, then print all Armstrong numbers from 1 to 1000." },
+    { type: 'custom', text: "Print all perfect numbers up to 1000." },
+    { type: 'custom', text: "Find the second largest element of an array in a single pass (no sorting)." },
+    { type: 'custom', text: "Print all prime numbers up to N (simple version: a number is prime if nothing from 2 up to its square root divides it)." },
+  ]},
+  { n: 26, week: 4, title: "Arrays: Interview Favorites", concept: [
+    "Idea for Best Time to Buy and Sell Stock: brute force first: try every buy day with every later sell day and keep the best profit. Faster: walk once, remember the lowest price so far, and at each day ask 'what if I sold today?'.",
+    "Idea for How Many Numbers Are Smaller Than the Current Number: for each number, count how many other numbers are smaller, using two loops. That is a fully valid answer.",
+  ], tasks: [
+    { type: 'link', text: "Best Time to Buy and Sell Stock", url: "https://leetcode.com/problems/best-time-to-buy-and-sell-stock/", tag: "Easy" },
+    { type: 'link', text: "How Many Numbers Are Smaller Than the Current Number", url: "https://leetcode.com/problems/how-many-numbers-are-smaller-than-the-current-number/", tag: "Easy" },
+  ]},
+  { n: 27, week: 4, title: "Stretch Day: Maximum Subarray (Medium)", concept: [
+    "Medium on purpose, and a famous interview question. It is fine if you only get the slow version today.",
+    "Slow version: try every start position and every end position, add up the numbers between them, and keep the best sum.",
+    "Fast idea (Kadane's algorithm): walk once keeping a 'sum so far'. If the sum so far has dropped below zero it can only hurt you, so drop it and start fresh at the current number; otherwise add the current number. Keep the best sum you ever saw.",
+  ], tasks: [
+    { type: 'link', text: "Maximum Subarray", url: "https://leetcode.com/problems/maximum-subarray/", tag: "Medium" },
+  ]},
+  { n: 28, week: 4, title: "Month 2 Wrap-Up", concept: [
+    "You have now touched stacks, linked lists and matrices on top of everything from Month 1, and you kept going. Month 3 revisits all of it in mixed practice, with no big new topics.",
+  ], tasks: [
+    { type: 'link', text: "Attempt the HackerRank 'Problem Solving (Basic)' certification if you have not already (free, timed). Already have it? Re-solve any 3 problems from Months 1-2, cold, instead.", url: "https://www.hackerrank.com/skills-verification/problem_solving_basic", tag: "Certification" },
+    { type: 'custom', text: "Write a short Month 2 summary in your repo README: what you learned, and the 3 problems you want to redo." },
   ]},
 ]
